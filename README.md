@@ -61,7 +61,8 @@ Nút **Đặt mặc định** gửi mọi tuỳ chọn hiện tại (cỡ máy, 
 - Chạy `server.js` thì lưu vào `data/mac-dinh/`.
 - Artifact thường không gửi được tới máy chủ khác, nên hãy bấm Đặt mặc định trên trang mở ngay từ máy chủ ảnh.
 - Cấu hình tối đa khoảng 900 KB (ảnh riêng tải lên chiếm nhiều nhất).
-- Ưu tiên khi vẽ: cấu hình gửi kèm, rồi ID mẫu dán vào phím tắt, rồi mặc định theo mã.
+- Mỗi lần Đặt mặc định cũng ghi thành **mặc định chung** của máy chủ.
+- Thứ tự ưu tiên khi vẽ: **ID mẫu** gán trong phím tắt, rồi **mặc định chung**, rồi cấu hình gửi kèm, rồi mặc định theo mã. Nhờ vậy phím tắt cũ không gán ID cũng nhận ảnh theo mặc định mới mà không phải cài lại. Thêm `&rieng=1` vào địa chỉ để bỏ qua mặc định chung.
 
 ### Tải phím tắt
 
