@@ -15,11 +15,20 @@ async function layCauHinh(id) { // tệp cấu hình trên artifact; mẫu cũ c
   cache.set(id, c); if (cache.size > 200) cache.delete(cache.keys().next().value); return c;
 }
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // giờ Việt Nam
-async function xuLy(url, res) {
+// Đọc thân yêu cầu POST: phím tắt gửi kèm cả cấu hình khi máy chủ không có kho lưu mẫu (như Vercel)
+async function docThan(req) {
+  if (req.method !== 'POST') return '';
+  let s = ''; for await (const d of req) { s += d; if (s.length > 4.4e6) throw new Error('cấu hình quá lớn'); }
+  if (!s && req.body) s = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
+  return s.trim();
+}
+async function xuLy(url, res, req) {
   const q = new URL(url, 'http://x').searchParams, id = (q.get('id') || '').match(/[0-9a-f]{32}/)?.[0] || '', ngay = parse(q.get('ngay') || '') ? q.get('ngay') : homNay();
   try {
-    const buf = await anh({ cfg: await layCauHinh(id), ngay, w: q.get('w'), h: q.get('h') });
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
+    const than = req ? await docThan(req) : '', cfg = than ? JSON.parse(than) : await layCauHinh(id);
+    if (!cfg || typeof cfg !== 'object') throw new Error('cấu hình không hợp lệ');
+    const buf = await anh({ cfg, ngay, w: q.get('w'), h: q.get('h') });
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': req && req.method === 'POST' ? 'no-store' : 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
   } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Lỗi: ' + e.message); }
 }
 module.exports = { xuLy, luu };

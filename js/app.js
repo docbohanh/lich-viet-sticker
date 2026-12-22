@@ -420,18 +420,19 @@
     if (o.wall) { setDev(o.wall.w + 'x' + o.wall.h); if (Object.hasOwn(Scenes.TOP, o.wall.top)) $('gap').value = W0.top = o.wall.top; }
     commit(); drawGrid(); drawCal(); format(true, true);
   }
-  const canSave = () => store2 || (!hosted && location.protocol !== 'file:');
+  let noStore = false; const canSave = () => store2 || (!hosted && !noStore && location.protocol !== 'file:');
   const stopCfg = () => { $('cSave').disabled = false; $('cSave').textContent = canSave() ? 'Lưu mẫu và lấy ID' : 'Lưu mẫu'; };
   // Lưu mẫu: chỉ tải lên tệp cấu hình; trả về mẫu vừa lưu (hoặc null)
   async function saveCfg(name, md, say = cNote) {
     const conf = pack1(name);
-    if (!canSave()) { const l = okItem({ data: conf, name, at: Date.now() }); list.unshift(l); if (keepList()) say(`Đã lưu mẫu “${name}” trong trình duyệt này.`); else { list.shift(); return null; } drawCfg(); return l; }
+    if (!canSave()) { const l = okItem({ data: conf, name, at: Date.now() }); if (md) setDefault(l, false); list.unshift(l); if (keepList()) say(`Đã lưu mẫu “${name}” trong trình duyệt này.`); else { list.shift(); return null; } drawCfg(); return l; }
     $('cSave').disabled = true; $('cSave').textContent = 'Đang lưu…';
     try {
       const k = await put(json(conf)), l = okItem({ id: k, name, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`, at: Date.now() });
       list = list.filter(x => x.id !== k); list.unshift(l); if (md) setDefault(l, false); keepList(); stopCfg(); drawCfg(); push(l);
       say(l.md ? `Đã lưu “${name}” làm mẫu mặc định của phím tắt.` : `Đã lưu “${name}”. Sao chép ID rồi dán vào phím tắt để dùng mẫu này.`); return l;
     } catch (e) {
+      if (e.code === 'local') { noStore = true; stopCfg(); return saveCfg(name, md, say); } // máy chủ không lưu mẫu (như Vercel): giữ trong trình duyệt
       stopCfg(); say(e.code === 'quota_or_state' ? 'Kho của artifact đã đầy. Xoá bớt mẫu cũ rồi thử lại.' : e.code === 'rate_limited' ? 'Đang lưu quá nhanh. Chờ vài phút rồi thử lại.' : 'Không lưu được mẫu. Hãy thử lại.'); return null;
     }
   }
@@ -443,7 +444,8 @@
   // Phím tắt dùng mẫu này khi ô ID để trống; đóng gói cùng tệp ký trên Mac
   async function getShortcut(l, say = cNote) {
     if (!srv) { $('cfg').close(); openAuto(); return aNote('Nhập địa chỉ máy chủ ảnh trước khi tải phím tắt.'); }
-    setDefault(l); const xml = PhimTat.plist(PhimTat.artifactShortcut('', { server: srv, defaultId: l.id })), enc = t => new TextEncoder().encode(t), dir = 'LichVietSticker/';
+        let data = ''; if (!HEX.test(l.id)) { try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (e) { return say('Không đọc được cấu hình của mẫu này.'); } } // mẫu không có ID: gửi cấu hình kèm phím tắt
+    setDefault(l); const xml = PhimTat.plist(PhimTat.artifactShortcut('', data ? { server: srv, cauHinh: data } : { server: srv, defaultId: l.id })), enc = t => new TextEncoder().encode(t), dir = 'LichVietSticker/';
     const ok = await saveFile('LichVietSticker.zip', zip([{ name: dir + 'LichVietSticker.shortcut', data: enc(xml) }, { name: dir + 'KyTrenMac.command', data: enc(PhimTat.KY), mode: 0o755 }]));
     say(ok ? `Đã tải phím tắt dùng “${l.name}”. Trên Mac: giải nén, chạy KyTrenMac.command, rồi mở tệp đã ký để cài.` : $('msg').textContent);
   }
@@ -469,7 +471,7 @@
       li.classList.toggle('md', !!l.md); if (l.md) li.append(el('span', 'tag', 'Mặc định của phím tắt')); li.append(el('b', '', l.name)); if (l.t) li.append(el('small', '', l.t));
       const im = hex && imgUrl(l.id); if (im) { const f = el('figure'), g = el('img'); g.src = im; g.alt = 'Ảnh hôm nay của mẫu ' + l.name; g.loading = 'lazy'; g.onerror = () => f.remove(); f.append(g, el('figcaption', '', 'Ảnh phím tắt sẽ tải hôm nay. Chạm giữ để lưu.')); li.append(f); }
       if (hex) { const i = el('input', 'idbox'); i.readOnly = true; i.value = l.id; i.setAttribute('aria-label', 'ID của mẫu ' + l.name); i.onfocus = () => i.select(); li.append(i); btn('main', 'Sao chép ID', async () => { try { await navigator.clipboard.writeText(l.id); cNote(`Đã sao chép ID của “${l.name}”.`); } catch (e) { i.focus(); i.select(); cNote('Chạm giữ ô ID để sao chép.'); } }); }
-      if (hex) btn(l.md ? 'main' : '', 'Tải phím tắt', () => getShortcut(l));
+      btn(l.md ? 'main' : '', 'Tải phím tắt', () => getShortcut(l));
       if (l.cfg || l.data) btn('', 'Dùng mẫu này', () => useItem(l));
       let sure = false; const x = btn('bad', 'Xoá', async () => { if (!sure) { sure = true; x.textContent = 'Xoá thật?'; return cNote(hex ? 'Phím tắt đang dùng ID này sẽ không lấy được ảnh nữa.' : 'Bấm lần nữa để xoá mẫu.'); } x.disabled = true; if (store2 && hex) await drop([l.id, l.cfg, ...l.ids]); if (cloud && hex) await cloud.doc(l.id).delete().catch(() => {}); list = list.filter(q => q.id !== l.id); keepList(); drawCfg(); cNote(`Đã xoá “${l.name}”.`); });
       li.append(row); box.append(li);
@@ -487,8 +489,7 @@
   $('autoOpen').onclick = openAuto;
   $('aSrv').onchange = () => { const v = $('aSrv').value.trim().replace(/\/+$/, ''); srv = okSrv(v); try { localStorage.setItem(srvKey, srv); } catch (e) { /* bỏ qua */ } aNote(v && !srv ? 'Địa chỉ cần dạng https://ten-may-chu, không có đường dẫn phía sau.' : ''); drawCfg(); };
   $('aGo').onclick = async () => {
-    $('aSrv').onchange(); if (!srv) return aNote('Nhập địa chỉ máy chủ ảnh, ví dụ https://lich-viet.vercel.app'); if (!canSave()) return aNote('Trang mở trực tiếp từ tệp không lưu được mẫu. Hãy chạy npm start hoặc mở artifact.');
-    $('aGo').disabled = true; aNote('Đang lưu cấu hình…'); const d = new Date();
+    $('aSrv').onchange(); if (!srv) return aNote('Nhập địa chỉ máy chủ ảnh, ví dụ https://lich-viet.vercel.app');     $('aGo').disabled = true; aNote('Đang lưu cấu hình…'); const d = new Date();
     const l = await saveCfg(`Mẫu của tôi ${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`, true, aNote);
     if (l) await getShortcut(l, aNote); $('aGo').disabled = false;
   };

@@ -9,7 +9,7 @@ http.createServer((req, res) => {
   if (day) { res.writeHead(302, { Location: '/' + (day[1] ? '#' + day[1] : '') }); return res.end(); }
   if (p === '/api/anh') { // ảnh hình nền cho phím tắt, vẽ ngay khi gọi
     let m; try { m = require('./render/may-chu.js'); } catch (e) { res.writeHead(501, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Chạy npm install để vẽ ảnh trên máy chủ'); }
-    return m.xuLy(req.url, res);
+    return m.xuLy(req.url, res, req);
   }
   if (/^\/_blob\/[0-9a-f]{32}$/.test(p)) { // mẫu cấu hình lưu trên máy này
     const f = path.join(__dirname, 'data', 'cau-hinh', p.slice(7) + '.json');

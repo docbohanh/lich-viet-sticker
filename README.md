@@ -33,6 +33,11 @@ Chọn một trong hai cách:
 
 Thử: mở `<máy chủ>/api/anh`. Thấy tờ lịch hôm nay với nền tự động là được. Không có `id` thì dùng cấu hình trống, không có `ngay` thì lấy hôm nay theo giờ Việt Nam. Tham số tuỳ chọn `w`, `h` đổi cỡ ảnh.
 
+Có hai cách máy chủ nhận cấu hình:
+
+- **Theo ID (GET):** dùng khi mở trang trong artifact. Mẫu lưu vào kho của artifact, phím tắt chỉ gửi ID.
+- **Gửi kèm (POST):** dùng khi mở trang ngay trên máy chủ không lưu được mẫu, như Vercel. Mẫu nằm trong trình duyệt, cấu hình được nhúng vào phím tắt và gửi trong thân yêu cầu mỗi lần tải ảnh. Đổi mẫu thì tải lại phím tắt.
+
 Cấu hình được tải từ kho của artifact (`https://fabcd7cf-….frame.claudeusercontent.com/_blob/<ID>`). Đổi nguồn bằng biến môi trường `KHO`. Khi chạy `server.js`, mẫu lưu từ trang local nằm trong `data/cau-hinh/` và được đọc trước.
 
 ### Tải phím tắt

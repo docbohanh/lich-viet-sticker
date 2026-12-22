@@ -31,7 +31,7 @@ const folderShortcut = {
 const bg = {"light": "iVBORw0KGgoAAAANSUhEUgAABJIAAAnkAQMAAABsj9lAAAAABlBMVEX06NX06NXwmaPGAAABgklEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4GuBsAAQJB1P4AAAAASUVORK5CYII=", "dark": "iVBORw0KGgoAAAANSUhEUgAABJIAAAnkAQMAAABsj9lAAAAABlBMVEUbJDMbJDNE4lk9AAABgklEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4GuBsAAQJB1P4AAAAASUVORK5CYII="};
 // id: ID cấu hình điền sẵn; khi để trống, phím tắt dùng cfg.defaultId. cfg.server: địa chỉ máy chủ ảnh
 function artifactShortcut(id = '', cfg = {}) {
-  const { server = '', defaultId = '' } = cfg;
+  const { server = '', defaultId = '', cauHinh = '' } = cfg; // cauHinh: JSON cấu hình gửi kèm khi không có ID
   const A = []; let n = 0;
   const uid = () => `A7C3E1D0-52B4-4F6A-8E19-0000000000${(++n).toString(16).toUpperCase().padStart(2, '0')}`;
   const add = (id, p) => { const UUID = uid(); A.push(act(id, { UUID, ...p })); return UUID; };
@@ -57,7 +57,8 @@ function artifactShortcut(id = '', cfg = {}) {
   const found = add('text.match', { WFMatchTextPattern: '[0-9a-f]{32}', WFMatchTextCaseSensitive: false, text: token('\uFFFC', 0, out(input)) });
   const chosen = when(found, 100, null, () => copy(add('getitemfromlist', { WFInput: attach(found), WFItemSpecifier: 'First Item' })), () => text(defaultId || ''));
   const pre = server.replace(/\/+$/, '') + '/api/anh?id=', mid = '&ngay=';
-  const file = add('downloadurl', { WFHTTPMethod: 'GET', WFURL: { Value: { string: pre + '\uFFFC' + mid + '\uFFFC', attachmentsByRange: { [`{${pre.length}, 1}`]: out(chosen), [`{${pre.length + 1 + mid.length}, 1}`]: out(date) } }, WFSerializationType: 'WFTextTokenString' } });
+  const body = cauHinh ? text(cauHinh) : null; // máy chủ không lưu mẫu: gửi cấu hình trong thân yêu cầu POST
+  const file = add('downloadurl', { ...(body ? { WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(body) } : { WFHTTPMethod: 'GET' }), WFURL: { Value: { string: pre + '\uFFFC' + mid + '\uFFFC', attachmentsByRange: { [`{${pre.length}, 1}`]: out(chosen), [`{${pre.length + 1 + mid.length}, 1}`]: out(date) } }, WFSerializationType: 'WFTextTokenString' } });
   const photo = picture(file);
   // Không lấy được ảnh (mất mạng, máy chủ lỗi) thì dừng, giữ nguyên hình nền cũ
   when(photo, 100, null, () => {
