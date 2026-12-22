@@ -25,58 +25,11 @@
     return r;
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  /* IndexedDB cho ảnh (img) và cấu hình mẫu (cfg): localStorage chỉ ~5 MB nên chỉ giữ phần chữ.
-     Không mở được IndexedDB thì mọi thứ vẫn lưu vào localStorage như trước. */
-  const Idb = (() => {
-    let dbP = null;
-    const open = () => dbP || (dbP = new Promise((ok, no) => {
-      if (!window.indexedDB) return no(new Error('no-idb'));
-      const r = indexedDB.open(KEY + ':mau', 2);
-      r.onupgradeneeded = () => ['cfg', 'img'].forEach(n => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); });
-      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
-    }).catch(e => { dbP = null; throw e; }));
-    const run = (name, mode, f) => open().then(db => new Promise((ok, no) => {
-      const tx = db.transaction(name, mode), out = f(tx.objectStore(name));
-      tx.oncomplete = () => ok(typeof out === 'function' ? out() : out && out.result); tx.onerror = tx.onabort = () => no(tx.error || new Error('idb'));
-    }));
-    return name => ({
-      get: id => run(name, 'readonly', s => s.get(id)),
-      set: (id, v) => run(name, 'readwrite', s => s.put(v, id)),
-      del: id => run(name, 'readwrite', s => s.delete(id)).catch(() => {}),
-      batch: (puts, dels) => run(name, 'readwrite', s => { puts.forEach(([k, v]) => s.put(v, k)); dels.forEach(k => s.delete(k)); }),
-      all: () => run(name, 'readonly', s => { const o = {}, c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (x) { o[x.key] = x.value; x.continue(); } }; return () => o; })
-    });
-  })();
-  const Kho = Idb('cfg'), Anh = Idb('img'), IDB_WAIT = 4000;
-  let useIdb = false, savedImgs = new Set(), warned = false;
-  const warnFull = () => { if (!warned) say('Trình duyệt không lưu được thêm. Xoá bớt ảnh đã tải lên hoặc xuất tệp JSON.'); warned = true; };
-  // Đọc dữ liệu: phần chữ từ localStorage, ảnh từ IndexedDB; ảnh cũ còn trong localStorage thì chuyển sang
-  const loaded = (async () => {
-    let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* chưa có dữ liệu hoặc bị chặn */ }
-    o = o && typeof o === 'object' ? o : {};
-    const old = o.images && Object.keys(o.images).length ? o.images : null;
-    try {
-      const got = await Promise.race([Anh.all(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), IDB_WAIT))]);
-      useIdb = true; savedImgs = new Set(Object.keys(got)); o = { ...o, images: { ...got, ...old } };
-    } catch (e) { /* không có IndexedDB: dùng ảnh trong localStorage */ }
-    S = clean(o); undo = []; redo = []; last = snap();
-    if (useIdb && old && await saveImgs()) store();
-  })();
-  let imgQ = Promise.resolve(true);
-  function saveImgs() { // chép ảnh mới vào IndexedDB và xoá ảnh đã bỏ, lần lượt từng đợt
-    imgQ = imgQ.then(async () => {
-      const puts = Object.entries(S.images).filter(([k]) => !savedImgs.has(k)), dels = [...savedImgs].filter(k => !(k in S.images));
-      if (!puts.length && !dels.length) return true;
-      try { await Anh.batch(puts, dels); puts.forEach(([k]) => savedImgs.add(k)); dels.forEach(k => savedImgs.delete(k)); return true; }
-      catch (e) { warnFull(); return false; }
-    });
-    return imgQ;
-  }
+  try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* chưa có dữ liệu hoặc bị chặn */ }
+  let warned = false;
   function store() {
-    try { localStorage.setItem(KEY, JSON.stringify(useIdb ? { ...S, images: {} } : S)); warned = false; }
-    catch (e) { warnFull(); return false; }
-    if (useIdb) saveImgs();
-    return true;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); warned = false; return true; }
+    catch (e) { if (!warned) say('Trình duyệt không lưu được thêm. Xoá bớt ảnh đã tải lên hoặc xuất tệp JSON.'); warned = true; return false; }
   }
   let undo = [], redo = [], last = snap();
   function snap() { return JSON.stringify([S.stickers, S.bg, S.kieu]); }
@@ -92,7 +45,7 @@
     const m = /(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); if (!m) return null;
     const r = L.jdToDate(L.jdFromDate(+m[3], +m[2], +m[1])); return iso(r) === m[0] && r.y >= 1900 && r.y <= 2199 ? r : null;
   }
-  let day, info, view, wall = true, sel = null, geo = { px: 1080, H: 1556, oy: 0, k: 1 };
+  let day, info, view, wall = false, sel = null, geo = { px: 1080, H: 1556, oy: 0, k: 1 };
   const W0 = { w: 1179, h: 2556, top: 'clock', on: false, lock: true }; // tuỳ chọn hình nền
   const opt = () => wall ? W0 : null;
   const PHONE = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 500);
@@ -104,8 +57,8 @@
   function go(o, push = true) {
     if (!o || o.y < 1900 || o.y > 2199) return;
     day = o; info = L.dayInfo(o.d, o.m, o.y); view = { m: o.m, y: o.y }; sel = null;
-    $('title').textContent = `${info.thu}, ${two(o.d)}/${two(o.m)}/${o.y}`; $('goto').value = iso(o); document.title = `Lịch Việt ${two(o.d)}/${two(o.m)}/${o.y}`;
-    $('sub').textContent = `Âm ${info.lunar.d}/${info.lunar.m}${info.lunar.leap ? ' nhuận' : ''} · ngày ${info.ngay}`; $('today').hidden = iso(o) === iso(now());
+    const t = `Lịch Việt ngày ${two(o.d)}/${two(o.m)}/${o.y}`; $('title').textContent = t; $('goto').value = iso(o);
+    $('mD1').textContent = `${info.thu}, ${two(o.d)}/${two(o.m)}/${o.y}`; $('mD2').textContent = `Âm ${info.lunar.d}/${info.lunar.m}${info.lunar.leap ? ' nhuận' : ''} · ${info.ngay}${info.hoangDao ? ' · Hoàng đạo' : ''}`;
     if (push && location.hash.slice(1) !== iso(o)) location.hash = iso(o);
     paintAll(); drawCal(); weather();
   }
@@ -123,7 +76,7 @@
   async function rasters(o = day) { return (await Promise.all(shown(o).map(async s => [s, await Stickers.raster(s, S.images).catch(() => null)]))).filter(r => r[1]); }
   async function paintAll() {
     const id = ++job, fresh = document.createElement('canvas'), g = await drawBase(fresh, opt()); if (id !== job) return; // đã có lượt vẽ mới hơn
-    base = fresh; geo = g; const cv = $('cv'); cv.width = fresh.width; cv.height = fresh.height; $('stage').style.setProperty('--ar', fresh.width / fresh.height); $('lock').classList.toggle('den', !!g.sang); drawLock();
+    base = fresh; geo = g; const cv = $('cv'); cv.width = fresh.width; cv.height = fresh.height; $('lock').classList.toggle('den', !!g.sang); drawLock();
     $('shot').alt = (`Tờ lịch ${info.thu} ngày ${info.d}/${info.m}/${info.y}, âm lịch ngày ${info.lunar.d} tháng ${info.lunar.m} năm ${info.nam}, ngày ${info.ngay}, ${info.hoangDao ? 'hoàng đạo' : 'hắc đạo'} ${info.than}, trực ${info.truc}`);
     await paintStickers(); drawKieu(); drawBgs();
   }
@@ -205,7 +158,7 @@
   function change(fn, done = true) { const s = cur(); if (!s) return; fn(s); if (done) commit(); paintStickers(); }
   function syncSliders(s) { $('eSize').value = s.size; $('eRot').value = s.rot; $('eOp').value = s.op * 100; }
   function drawEdit() {
-    const s = cur(); $('edit').hidden = !s; ['hint', 'fText', 'fScope'].forEach(i => $(i).hidden = !!s); if (!s) return;
+    const s = cur(); $('edit').hidden = !s; document.dispatchEvent(new CustomEvent('lv:chon', { detail: !!s })); ['hint', 'fText', 'fScope'].forEach(i => $(i).hidden = !!s); if (!s) return;
     $('eName').textContent = nameOf(s); $('eText').hidden = s.kind !== 'text'; if (document.activeElement !== $('eVal')) $('eVal').value = s.v;
     $('eCol').value = s.color; $('eFont').value = s.font; $('eOl').checked = s.ol; $('eFlip').checked = s.flip; $('eScope').value = s.scope.split(':')[0]; syncSliders(s);
   }
@@ -250,7 +203,7 @@
     for (const [n, f] of fs.entries()) {
       say(`Đang thêm ảnh ${n + 1}/${fs.length}…`);
       let id; try { id = 's' + uid(); S.images[id] = await readImage(f, 400, 'image/png'); } catch (e) { bad++; continue; }
-      pack.imgs.push(id); if (!store() || (useIdb && !(await saveImgs()))) { delete S.images[id]; pack.imgs.pop(); store(); full = true; break; } ok++;
+      pack.imgs.push(id); if (!store()) { delete S.images[id]; pack.imgs.pop(); store(); full = true; break; } ok++;
     }
     drawGrid(); say(`Đã thêm ${ok} ảnh vào “${pack.name}”.` + (bad ? ` ${bad} tệp không đọc được.` : '') + (full ? ' Trình duyệt hết chỗ lưu, hãy xoá bớt ảnh cũ.' : '') + (skip > 0 ? ` Mỗi lần thêm tối đa 40 ảnh.` : ''));
     if (ok === 1 && fs.length === 1) add('img', pack.imgs[pack.imgs.length - 1]);
@@ -433,16 +386,9 @@
   const srvKey = KEY + ':srv', okSrv = u => /^https?:\/\/[^\s/?#]+(:\d+)?$/.test(u) ? u : '';
   let srv = ''; try { srv = okSrv(localStorage.getItem(srvKey) || '') || (!hosted && /^https?:/.test(location.protocol) ? location.origin : ''); } catch (e) { /* chưa có */ }
   const imgUrl = (id, d = iso(now())) => srv ? `${srv}/api/anh?id=${HEX.test(id) ? id : ''}&ngay=${d}` : '';
-  const LOCAL_ID = /^m[a-z0-9]{6,30}$/;
-  const okItem = l => l && typeof l === 'object' && (HEX.test(l.id) || l.data || (l.b && LOCAL_ID.test(l.id))) ? { id: HEX.test(l.id) || LOCAL_ID.test(l.id) ? l.id : 'm' + uid(), name: String(l.name || 'Chưa đặt tên').slice(0, 40), ids: (Array.isArray(l.ids) ? l.ids : []).filter(i => HEX.test(i)), cfg: HEX.test(l.cfg) ? l.cfg : '', data: l.data || null, b: l.b ? 1 : 0, t: String(l.t || '').slice(0, 120), md: l.md ? 1 : 0, den: String(l.den || '').slice(0, 10), at: +l.at || 0, s: l.s ? 1 : 0 } : null;
-  /* Cấu hình của mẫu lưu trong trình duyệt (kèm ảnh) để ở IndexedDB: localStorage chỉ ~5 MB và đã chứa ảnh đang dùng.
-     localStorage chỉ giữ danh sách mẫu; mẫu có b = 1 thì phần cấu hình nằm ở IndexedDB theo ID mẫu. */
-  const cfgOf = async l => l.data || (l.b && await Kho.get(l.id)) || (l.cfg ? read(l.cfg) : Promise.reject(new Error('missing')));
+  const okItem = l => l && typeof l === 'object' && (HEX.test(l.id) || l.data) ? { id: HEX.test(l.id) ? l.id : 'm' + uid(), name: String(l.name || 'Chưa đặt tên').slice(0, 40), ids: (Array.isArray(l.ids) ? l.ids : []).filter(i => HEX.test(i)), cfg: HEX.test(l.cfg) ? l.cfg : '', data: l.data || null, t: String(l.t || '').slice(0, 120), md: l.md ? 1 : 0, den: String(l.den || '').slice(0, 10), at: +l.at || 0, s: l.s ? 1 : 0 } : null;
   let list = []; try { list = (JSON.parse(localStorage.getItem(KEY + ':links')) || []).map(okItem).filter(Boolean); } catch (e) { /* chưa có */ }
-  // Mẫu cũ còn cấu hình trong localStorage: chuyển sang IndexedDB để giải phóng chỗ
-  list.filter(l => l.data && !l.b && !HEX.test(l.id)).forEach(l => Kho.set(l.id, l.data).then(() => { l.b = 1; keepList(); }).catch(() => {}));
-  const slim = l => (l.b ? { ...l, data: null } : l);
-  const keepList = () => { list.sort((a, b) => b.at - a.at); try { localStorage.setItem(KEY + ':links', JSON.stringify(list.map(slim))); return true; } catch (e) { cNote('Trình duyệt hết chỗ lưu. Xoá bớt mẫu cũ hoặc ảnh đã tải lên rồi thử lại.'); return false; } };
+  const keepList = () => { list.sort((a, b) => b.at - a.at); try { localStorage.setItem(KEY + ':links', JSON.stringify(list)); return true; } catch (e) { cNote('Trình duyệt hết chỗ lưu. Xoá bớt mẫu cũ rồi thử lại.'); return false; } };
   if (hosted) {
     window.claude.use('assets').then(a => { store2 = a; drawCfg(); }).catch(() => {});
     // Danh sách mẫu lưu riêng theo tài khoản, để Mac và iPhone cùng thấy
@@ -480,14 +426,7 @@
   // Lưu mẫu: chỉ tải lên tệp cấu hình; trả về mẫu vừa lưu (hoặc null)
   async function saveCfg(name, md, say = cNote) {
     const conf = pack1(name);
-    if (!canSave()) { // máy chủ không lưu mẫu (như Vercel): cấu hình vào IndexedDB, danh sách vào localStorage
-      const l = okItem({ data: conf, name, at: Date.now() }); let inDb = false;
-      try { await Kho.set(l.id, conf); l.b = 1; inDb = true; } catch (e) { /* không có IndexedDB: giữ trong localStorage như cũ */ }
-      const prev = new Map(list.map(x => [x, x.md])); if (md) setDefault(l, false); list.unshift(l);
-      if (keepList()) say(`Đã lưu mẫu “${name}” trong trình duyệt này.`);
-      else { list = list.filter(x => x !== l); list.forEach(x => { x.md = prev.get(x) || 0; }); if (inDb) Kho.del(l.id); return null; }
-      drawCfg(); return l;
-    }
+    if (!canSave()) { const l = okItem({ data: conf, name, at: Date.now() }); if (md) setDefault(l, false); list.unshift(l); if (keepList()) say(`Đã lưu mẫu “${name}” trong trình duyệt này.`); else { list.shift(); return null; } drawCfg(); return l; }
     $('cSave').disabled = true; $('cSave').textContent = 'Đang lưu…';
     try {
       const k = await put(json(conf)), l = okItem({ id: k, name, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`, at: Date.now() });
@@ -506,19 +445,19 @@
   // Phím tắt dùng mẫu này khi ô ID để trống; đóng gói cùng tệp ký trên Mac
   async function getShortcut(l, say = cNote) {
     if (!srv) { $('cfg').close(); openAuto(); return aNote('Nhập địa chỉ máy chủ ảnh trước khi tải phím tắt.'); }
-        let data = ''; if (!HEX.test(l.id)) { try { data = JSON.stringify(await cfgOf(l)); } catch (e) { return say('Không đọc được cấu hình của mẫu này.'); } } // mẫu không có ID: gửi cấu hình kèm phím tắt
+        let data = ''; if (!HEX.test(l.id)) { try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (e) { return say('Không đọc được cấu hình của mẫu này.'); } } // mẫu không có ID: gửi cấu hình kèm phím tắt
     setDefault(l); const xml = PhimTat.plist(PhimTat.artifactShortcut('', data ? { server: srv, cauHinh: data } : { server: srv, defaultId: l.id })), enc = t => new TextEncoder().encode(t), dir = 'LichVietSticker/';
     const ok = await saveFile('LichVietSticker.zip', zip([{ name: dir + 'LichVietSticker.shortcut', data: enc(xml) }, { name: dir + 'KyTrenMac.command', data: enc(PhimTat.KY), mode: 0o755 }]));
     say(ok ? `Đã tải phím tắt dùng “${l.name}”. Trên Mac: giải nén, chạy KyTrenMac.command, rồi mở tệp đã ký để cài.` : $('msg').textContent);
   }
   const read = async id => { const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('404'); return r.json(); };
   async function useItem(l) {
-    try { applyCfg(await cfgOf(l)); $('cName').value = l.name; $('cfg').close(); if ($('auto').open) $('auto').close(); say(`Đang dùng mẫu “${l.name}”. Bấm Hoàn tác để quay lại.`); $('stage').scrollIntoView({ block: 'center' }); }
+    try { applyCfg(l.data || await read(l.cfg)); $('cName').value = l.name; $('cfg').close(); if ($('auto').open) $('auto').close(); say(`Đang dùng mẫu “${l.name}”. Bấm Hoàn tác để quay lại.`); $('stage').scrollIntoView({ block: 'center' }); }
     catch (e) { cNote('Không mở được mẫu này. Có thể mẫu đã bị xoá.'); }
   }
   $('cOpen').onsubmit = async e => {
     e.preventDefault(); const id = ($('cId').value.match(/[0-9a-f]{32}/) || [])[0]; if (!id) return cNote('ID gồm 32 ký tự, hãy sao chép lại cho đủ.');
-    const has = list.find(l => l.id === id); if (has && (has.cfg || has.data || has.b)) return useItem(has);
+    const has = list.find(l => l.id === id); if (has && (has.cfg || has.data)) return useItem(has);
     try {
       const m = await read(id), old = HEX.test(m._cauHinh), c = old ? await read(m._cauHinh) : m; // mẫu cũ: danh mục ảnh kèm _cauHinh
       if (!c || !Array.isArray(c.stickers)) return cNote('ID này không phải mẫu cấu hình.');
@@ -534,8 +473,8 @@
       const im = hex && imgUrl(l.id); if (im) { const f = el('figure'), g = el('img'); g.src = im; g.alt = 'Ảnh hôm nay của mẫu ' + l.name; g.loading = 'lazy'; g.onerror = () => f.remove(); f.append(g, el('figcaption', '', 'Ảnh phím tắt sẽ tải hôm nay. Chạm giữ để lưu.')); li.append(f); }
       if (hex) { const i = el('input', 'idbox'); i.readOnly = true; i.value = l.id; i.setAttribute('aria-label', 'ID của mẫu ' + l.name); i.onfocus = () => i.select(); li.append(i); btn('main', 'Sao chép ID', async () => { try { await navigator.clipboard.writeText(l.id); cNote(`Đã sao chép ID của “${l.name}”.`); } catch (e) { i.focus(); i.select(); cNote('Chạm giữ ô ID để sao chép.'); } }); }
       btn(l.md ? 'main' : '', 'Tải phím tắt', () => getShortcut(l));
-      if (l.cfg || l.data || l.b) btn('', 'Dùng mẫu này', () => useItem(l));
-      let sure = false; const x = btn('bad', 'Xoá', async () => { if (!sure) { sure = true; x.textContent = 'Xoá thật?'; return cNote(hex ? 'Phím tắt đang dùng ID này sẽ không lấy được ảnh nữa.' : 'Bấm lần nữa để xoá mẫu.'); } x.disabled = true; if (store2 && hex) await drop([l.id, l.cfg, ...l.ids]); if (cloud && hex) await cloud.doc(l.id).delete().catch(() => {}); if (l.b) Kho.del(l.id); list = list.filter(q => q.id !== l.id); keepList(); drawCfg(); cNote(`Đã xoá “${l.name}”.`); });
+      if (l.cfg || l.data) btn('', 'Dùng mẫu này', () => useItem(l));
+      let sure = false; const x = btn('bad', 'Xoá', async () => { if (!sure) { sure = true; x.textContent = 'Xoá thật?'; return cNote(hex ? 'Phím tắt đang dùng ID này sẽ không lấy được ảnh nữa.' : 'Bấm lần nữa để xoá mẫu.'); } x.disabled = true; if (store2 && hex) await drop([l.id, l.cfg, ...l.ids]); if (cloud && hex) await cloud.doc(l.id).delete().catch(() => {}); list = list.filter(q => q.id !== l.id); keepList(); drawCfg(); cNote(`Đã xoá “${l.name}”.`); });
       li.append(row); box.append(li);
     });
   }
@@ -598,17 +537,15 @@
     const d = new Date(); $('lock').hidden = !(wall && W0.lock); $('lkW').hidden = W0.top !== 'widget'; $('lkBtn').hidden = W0.h / W0.w < 2;
     $('lkD').textContent = `${info.thu}, ${info.d} tháng ${info.m}`; $('lkT').textContent = `${d.getHours()}:${two(d.getMinutes())}`;
   }
-  // Chỉ còn khổ hình nền điện thoại (đã bỏ khổ tờ lịch)
-  function format(w = true, keep) { wall = true; if (keep) { W0.on = true; saveWall(); } if (day) paintAll(); }
+  function format() { wall = true; $('stage').classList.add('phone'); if (day) paintAll(); } // luôn là hình nền điện thoại
   $('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1); $('today').onclick = () => go(now()); $('goto').onchange = e => go(parse(e.target.value));
   addEventListener('hashchange', () => { const p = parse(location.hash); if (p && iso(p) !== iso(day)) go(p, false); });
   const FIELDS = ['newText', 'scope', 'mkName', 'mkD', 'mkM', 'mkL', 'cvD', 'cvM', 'cvY', 'lsName', 'lsSex', 'lsCal', 'lsD', 'lsM', 'lsY', 'lsH', 'cName'];
   async function start(d) {
-    await loaded;
     d = d || {}; $('cvY').value = now().y; (d.f || []).forEach(([k, v]) => { if (FIELDS.includes(k)) $(k).value = v; });
     const s = 'Tháng Mười Một ngọ hợi ẩỹợđ 0123456789';
     await Promise.race([Promise.all([`500 40px ${Scenes.SANS}`, `700 40px ${Scenes.SANS}`, `800 100px ${Scenes.SERIF}`, `italic 600 40px ${Scenes.SERIF}`].map(f => document.fonts.load(f, s))), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
-    format(true); const first = parse(d.day) || parse(location.hash) || now(); tab = first.m === 12 ? 'Giáng sinh' : first.m < 3 ? 'Tết' : 'Dễ thương';
+    format(); const first = parse(d.day) || parse(location.hash) || now(); tab = first.m === 12 ? 'Giáng sinh' : first.m < 3 ? 'Tết' : 'Dễ thương';
     drawGrid(); drawMarks(); refreshUndo(); go(first);
   }
   const hot = window.claude && window.claude.hot;

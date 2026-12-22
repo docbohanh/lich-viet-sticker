@@ -120,9 +120,9 @@
   const SCENES = {
     noel: {
       ten: 'Đêm Giáng sinh', cap: '#e9f0ff', p: { ink: '#1c2752', bar: '#1c2752', barInk: '#fff1cf' },
-      draw(c, H, oy) {
+      draw(c, H, oy, clear = 0) { // clear: hình nền điện thoại, để trống nền phía trên cho đồng hồ
         sky(c, H, '#101b45', '#24407c', '#5b82b8'); const R = rng(5);
-        for (let i = 0; i < 120; i++) dot(c, R() * W, R() * H * .8, 1 + R() * 3.4, `rgba(255,255,255,${.3 + R() * .6})`);
+        for (let i = 0; i < 120; i++) { const x = R() * W, y = R() * H * .8, r = 1 + R() * 3.4, a = .3 + R() * .6; if (y > clear) dot(c, x, y, r, `rgba(255,255,255,${a})`); }
         glow(c, 860, oy + 95, 210, 'rgba(255,245,205,.45)'); c.fillStyle = '#fff4cf'; c.beginPath(); c.arc(870, oy + 80, 46, -1.9, 1.9); c.arc(848, oy + 80, 44, 1.42, -1.42, true); c.fill();
         for (let i = 0; i < 9; i++) flake(c, R() < .5 ? 20 + R() * 40 : 1020 + R() * 45, oy + 300 + R() * 900, 20 + R() * 20, 'rgba(225,238,255,.65)');
         hill(c, H, oy + 1180, 50, 170, 1, '#7b9cca'); hill(c, H, oy + 1330, 34, 140, 3, '#b9d0ec');
@@ -137,15 +137,17 @@
     },
     noeldo: {
       ten: 'Giáng sinh đỏ', sangSao: 1, cap: '#7a1418', p: { ink: '#8d1417', bar: '#8f1b1e', barInk: '#fff1cf' },
-      draw(c, H, oy) {
+      draw(c, H, oy, clear = 0) { // clear: hình nền điện thoại, để trống nền phía trên cho đồng hồ
         sky(c, H, '#3d070c', '#7c1218', '#9e1f25', '#7c1218'); const R = rng(14);
-        for (let i = 0; i < 140; i++) dot(c, R() * W, R() * H * .85, .8 + R() * 2.6, `rgba(255,220,190,${.15 + R() * .5})`);
-        const sy = oy ? oy * .35 + 120 : 64, z = oy ? 1 : .55, sx = oy ? 540 : 790; // ngôi sao: trên đầu thẻ, khi làm hình nền thì nằm sau đồng hồ
+        for (let i = 0; i < 140; i++) { const x = R() * W, y = R() * H * .85, r = .8 + R() * 2.6, a = .15 + R() * .5; if (y > clear) dot(c, x, y, r, `rgba(255,220,190,${a})`); }
+        const sy = oy ? oy * .35 + 120 : 64, z = oy ? 1 : .55, sx = oy ? 540 : 790; // ngôi sao lớn chỉ có ở tờ lịch, hình nền thì nhường chỗ cho đồng hồ
+        const spark = (x, y, r) => { glow(c, x, y, r * 3, 'rgba(255,215,130,.55)'); c.fillStyle = '#fff3cf'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = i % 2 ? r * .18 : r; c.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k); } c.closePath(); c.fill(); };
+        if (!clear) {
         c.save(); c.strokeStyle = 'rgba(255,205,120,.45)'; c.lineWidth = 5; c.shadowColor = 'rgba(255,200,110,.9)'; c.shadowBlur = 24;
         c.beginPath(); c.arc(540, sy + 470, oy ? 470 : 0, Math.PI * 1.07, Math.PI * 1.93); c.stroke(); c.restore();
         for (let i = 0; i < 40; i++) { const a = Math.PI * (1.07 + R() * .86); dot(c, 540 + Math.cos(a) * 470, sy + 470 + Math.sin(a) * 470, 1 + R() * 2.5, 'rgba(255,225,150,.8)'); }
-        const spark = (x, y, r) => { glow(c, x, y, r * 3, 'rgba(255,215,130,.55)'); c.fillStyle = '#fff3cf'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = i % 2 ? r * .18 : r; c.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k); } c.closePath(); c.fill(); };
         glow(c, sx, sy, 260 * z, 'rgba(255,200,110,.6)'); spark(sx, sy, 110 * z); spark(890, sy + 80, 26); spark(150, sy + 300, 16);
+        } else { glow(c, 540, oy + 40, 320, 'rgba(255,190,110,.22)'); spark(905, oy + 70, 20); spark(170, oy + 110, 14); } // ánh sáng nhẹ ngay trên mái nhà, dưới đồng hồ
         for (let i = 0; i < 10; i++) { const x = i % 2 ? 1020 + R() * 50 : 15 + R() * 50; flake(c, x, oy + 120 + i * 130 + R() * 60, 18 + R() * 16, 'rgba(255,225,225,.55)'); }
         for (let i = 0; i < 14; i++) spark(R() * W, oy + 300 + R() * 1100, 6 + R() * 8);
         hill(c, H, oy + 1330, 30, 160, 2, '#c9d6e6');
@@ -318,14 +320,21 @@
       const z = Math.max(W / img.width, H / img.height); c.drawImage(img, (W - img.width * z) / 2, (H - img.height * z) / 2, img.width * z, img.height * z);
       const f = c.createLinearGradient(0, bg + 1400, 0, bg + 1556); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = f; c.fillRect(0, bg + 1400, W, H);
       s = { p: SCENES.dongson.p, cap: '#fff', fg: '#fff', top() {}, draw: x => { const z = Math.max(W / img.width, 1556 / img.height); x.drawImage(img, (W - img.width * z) / 2, 0, img.width * z, img.height * z); } };
-    } else { s = s || SCENES.dongson; s.draw(c, H, bg); }
+    } else { s = s || SCENES.dongson; s.draw(c, H, bg, wall ? TOP[wall.top] * H + 24 : 0); }
     const pic = s; if (lay.giay) { s = SCENES.giay; s.draw(c, H, bg); } // kiểu tranh: tranh nằm trong khung, nền là giấy
     if (wall && !s.sang && !s.sangSao) { // làm dịu phần trên để đồng hồ màu trắng dễ đọc
       const f = c.createLinearGradient(0, 0, 0, H * .36); f.addColorStop(0, s.p.bar + 'b0'); f.addColorStop(.6, s.p.bar + '70'); f.addColorStop(1, s.p.bar + '00'); c.fillStyle = f; c.fillRect(0, 0, W, H * .36);
     }
     c.save(); c.translate(540 - 540 * k, oy); c.scale(k, k);
     lay.draw(c, info, pic, more || {}); if (!lay.giay) s.top(c, 0, !!wall, 540 - 540 / k, 540 + 540 / k);
-    const cap = caption(info); if (!lay.khongCau) text(c, holiday(info) ? cap : `“${cap}”`, 540, 1512, `italic 600 45px ${SERIF}`, s.capInk || s.cap, { max: 860 });
+    const cap = caption(info), cs = holiday(info) ? cap : `“${cap}”`, ci = s.capInk || s.cap;
+    if (lay.khongCau) { /* kiểu lịch không có câu */ } else if (!wall) text(c, cs, 540, 1512, `italic 600 45px ${SERIF}`, ci, { max: 860 });
+    else { // hình nền: câu hẹp vào giữa, tối đa 2 dòng, cao hơn chút để không lẫn với nút đèn pin, camera
+      const f = `italic 600 42px ${SERIF}`, MAX = 520; c.font = f;
+      if (c.measureText(cs).width <= MAX) text(c, cs, 540, 1512, f, ci, { max: MAX });
+      else { const w = cs.split(' '); let best = 1, d = 1e9; for (let i = 1; i < w.length; i++) { const a = c.measureText(w.slice(0, i).join(' ')).width, b = c.measureText(w.slice(i).join(' ')).width, m = Math.max(a, b); if (m < d) { d = m; best = i; } }
+        text(c, w.slice(0, best).join(' '), 540, 1494, f, ci, { max: MAX }); text(c, w.slice(best).join(' '), 540, 1540, f, ci, { max: MAX }); }
+    }
     c.restore(); g.sang = !!s.sang; return g;
   }
   function thumb(canvas, id) { // xem trước nền

@@ -14,6 +14,10 @@ Mở trên điện thoại cùng Wi-Fi: `npm run lan`, rồi vào địa chỉ i
 
 `npm test` đối chiếu lịch âm, 12 thần và 12 trực với 8 tháng dữ liệu mẫu, và đổi ngày hai chiều từ 1950 đến 2099.
 
+## Trên điện thoại
+
+Màn chính chỉ có hình nền điện thoại cùng thanh trên gồm ngày dương, ngày âm và nút chuyển ngày (chạm vào ngày để chọn ngày khác). Nút menu bên trái mở các khối Sticker, Kiểu lịch và nền, Lịch tháng, Mẫu cấu hình… trong hộp thoại; nút bên phải mở phần chọn cỡ máy và khoảng trống. Bảng Sticker và Kiểu lịch mở từ dưới lên, không chặn trang, để vừa chỉnh vừa kéo sticker. Mã nằm ở `js/mobile.js`, dùng chung các khối của trang (chuyển vào hộp thoại khi mở, trả về khi đóng).
+
 ## Phím tắt tự đổi hình nền
 
 Mỗi ngày phím tắt `LichVietSticker` tải ảnh hôm nay từ máy chủ ảnh:
@@ -70,6 +74,7 @@ Sửa các bước trong `js/phimtat.js`, địa chỉ mặc định trong `shor
 | `js/mau.js` | 12 kiểu lịch, 16 nền và bộ sưu tập mẫu |
 | `js/stickers.js` | 30 sticker SVG, emoji, viền trắng |
 | `js/app.js` | Giao diện, kéo thả, lưu, xuất ảnh |
+| `js/mobile.js` | Thanh trên, menu và hộp thoại trên điện thoại |
 | `js/config.js` | Link iCloud của phím tắt |
 | `js/phimtat.js`, `shortcut/build.js` | Dựng phím tắt iOS, ký trên Mac |
 | `render/anh.js`, `render/may-chu.js`, `api/anh.js` | Vẽ ảnh trên máy chủ cho phím tắt |
