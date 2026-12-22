@@ -63,10 +63,13 @@ function artifactShortcut(id = '', cfg = {}) {
   // Không lấy được ảnh (mất mạng, máy chủ lỗi) thì dừng, giữ nguyên hình nền cũ
   when(photo, 100, null, () => {
     when(mode, 5, '4', () => { // màn hình chính: nền trơn sáng hoặc tối
-      const m = when(mode, 4, '3', () => menu('Nền màn hình chính lần này', [['Sáng', () => text('1')], ['Tối', () => text('2')], ['Theo hệ thống', () => text('0')]]), () => copy(mode));
-      const tone = when(m, 4, '1', () => text('Light'), () => when(m, 4, '2', () => text('Dark'), () => copy(add('getdevicedetails', { WFDeviceDetail: 'Current Appearance' }))));
-      const code = when(tone, 99, 'Dark', () => text(bg.dark), () => when(tone, 99, 'Tối', () => text(bg.dark), () => text(bg.light)));
-      home = wallpaper(picture(add('base64encode', { WFInput: attach(code), WFEncodeMode: 'Decode' })), 'Home Screen');
+      // Chỉ so sánh với kết quả của hành động Văn bản hay Chi tiết thiết bị; so với "Nếu kết quả" thì iOS báo thiếu giá trị
+      const keep = v => add('setvariable', { WFVariableName: 'NenChinh', WFInput: attach(text(v)) });
+      const auto = () => { const dev = add('getdevicedetails', { WFDeviceDetail: 'Current Appearance' }); when(dev, 99, 'Dark', () => keep(bg.dark), () => when(dev, 99, 'Tối', () => keep(bg.dark), () => keep(bg.light))); };
+      when(mode, 4, '1', () => keep(bg.light), () => when(mode, 4, '2', () => keep(bg.dark),
+        () => when(mode, 4, '3', () => menu('Nền màn hình chính lần này', [['Sáng', () => keep(bg.light)], ['Tối', () => keep(bg.dark)], ['Theo hệ thống', auto]]), auto)));
+      const code = { Value: { Type: 'Variable', VariableName: 'NenChinh' }, WFSerializationType: 'WFTextTokenAttachment' };
+      home = wallpaper(picture(add('base64encode', { WFInput: code, WFEncodeMode: 'Decode' })), 'Home Screen');
     });
     lock = wallpaper(photo, 'Lock Screen');
   });

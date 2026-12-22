@@ -335,7 +335,7 @@
       else { const w = cs.split(' '); let best = 1, d = 1e9; for (let i = 1; i < w.length; i++) { const a = c.measureText(w.slice(0, i).join(' ')).width, b = c.measureText(w.slice(i).join(' ')).width, m = Math.max(a, b); if (m < d) { d = m; best = i; } }
         text(c, w.slice(0, best).join(' '), 540, 1494, f, ci, { max: MAX }); text(c, w.slice(best).join(' '), 540, 1540, f, ci, { max: MAX }); }
     }
-    c.restore(); g.sang = !!s.sang; return g;
+    c.restore(); c.setTransform(1, 0, 0, 1, 0, 0); g.sang = !!s.sang; return g; // trả lại hệ toạ độ gốc để sticker vẽ sau không bị phóng thêm lần nữa
   }
   function thumb(canvas, id) { // xem trước nền
     const big = document.createElement('canvas'); big.width = W; big.height = 1556; const c = big.getContext('2d'), s = SCENES[id];
