@@ -22,7 +22,7 @@ Màn chính chỉ có hình nền điện thoại cùng thanh trên gồm ngày 
 
 `middleware.js` chặn người lạ: chưa đăng nhập thì mọi trang hiện ô nhập mã. Mã đúng thì trình duyệt được ghi nhớ 30 ngày (cookie `lv_phien`, ký HMAC).
 
-- Mã băm bcrypt mặc định nằm trong `render/phien.js`. Nên đặt biến môi trường `MA_TRUY_CAP_BCRYPT` trên Vercel (tạo bằng `node -e "console.log(require('bcryptjs').hashSync('mã mới', 12))"`) và xoá mã băm khỏi mã nguồn nếu repo công khai.
+- Mã băm bcrypt mặc định nằm trong `render/phien.js`. Nên đặt biến môi trường `MA_TRUY_CAP_BCRYPT` trên Vercel (tạo bằng `node -e "console.log(require('bcryptjs').hashSync('mã mới', 12))"`, cần `npm i bcryptjs` một lần trên máy) và xoá mã băm khỏi mã nguồn nếu repo công khai.
 - Khoá ký cookie lấy từ `PHIEN_BI_MAT`, không có thì dùng `KV_REST_API_TOKEN`. Đổi khoá này là đăng xuất mọi máy.
 - Có Upstash thì mỗi địa chỉ IP chỉ được nhập sai 10 lần trong 15 phút.
 - Không chặn `/api/anh`, để phím tắt tải được ảnh. Chạy `server.js` ở máy nhà thì không có mã truy cập.
