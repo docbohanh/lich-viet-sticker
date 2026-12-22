@@ -60,7 +60,7 @@ Nút **Đặt mặc định** gửi mọi tuỳ chọn hiện tại (cỡ máy, 
 - Máy chủ lưu mặc định vào Upstash Redis nếu có biến `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (hoặc `KV_REST_API_URL`, `KV_REST_API_TOKEN`). Trên Vercel: mở Storage, thêm Upstash Redis (miễn phí) vào dự án rồi triển khai lại.
 - Chạy `server.js` thì lưu vào `data/mac-dinh/`.
 - Artifact thường không gửi được tới máy chủ khác, nên hãy bấm Đặt mặc định trên trang mở ngay từ máy chủ ảnh.
-- Cấu hình tối đa khoảng 900 KB (ảnh riêng tải lên chiếm nhiều nhất).
+- Ảnh riêng (ảnh tải lên, ảnh nền riêng) được gửi tách từng ảnh, lưu theo mã băm nội dung (`lv:anh:<mã>`). Ảnh lớn hơn 600 KB được thu nhỏ (WebP, giữ nền trong suốt) trước khi gửi. Cấu hình chỉ giữ `kv:<mã>` nên luôn nhỏ.
 - Mỗi lần Đặt mặc định cũng ghi thành **mặc định chung** của máy chủ.
 - Thứ tự ưu tiên khi vẽ: **ID mẫu** gán trong phím tắt, rồi **mặc định chung**, rồi cấu hình gửi kèm, rồi mặc định theo mã. Nhờ vậy phím tắt cũ không gán ID cũng nhận ảnh theo mặc định mới mà không phải cài lại. Thêm `&rieng=1` vào địa chỉ để bỏ qua mặc định chung.
 

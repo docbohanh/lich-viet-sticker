@@ -35,16 +35,39 @@ async function ghi(k, text) {
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 // POST /api/macdinh?k=<khoá>: thân là JSON cấu hình. GET trả về cấu hình đang lưu.
 async function xuLyMacDinh(req, res) {
-  const k = new URL(req.url, 'http://x').searchParams.get('k') || '', gui = (code, o) => { res.writeHead(code, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const q = new URL(req.url, 'http://x').searchParams, k = q.get('k') || '', h = q.get('anh') || '', gui = (code, o) => { res.writeHead(code, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   try {
     if (req.method === 'GET' && !k) return gui(200, tinhTrang()); // mở /api/macdinh để xem kho đã nhận chưa
     if (req.method === 'GET') { const c = await doc(k); return c ? gui(200, c) : gui(404, { loi: 'Chưa đặt mặc định' }); }
     if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận GET, POST' });
-    let s = ''; for await (const d of req) { s += d; if (s.length > TOI_DA * 1.5) break; }
+    let s = ''; for await (const d of req) { s += d; if (s.length > TOI_DA * 1.2) break; }
     if (!s && req.body) s = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
+    if (h) { await ghiAnh(h, s.trim()); return gui(200, { ok: true }); } // POST ?anh=<mã băm>: một ảnh riêng
     await ghi(k, s.trim()); gui(200, { ok: true, kho: coKho() ? 'redis' : 'tep' });
   } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
 }
 const docChung = () => doc(CHUNG).catch(() => null);
-module.exports = { doc, docChung, ghi, xuLyMacDinh };
+/* Ảnh riêng (ảnh tải lên, ảnh nền riêng) lưu tách từng ảnh, khoá là mã băm nội dung, để cấu hình nhỏ gọn.
+   Trong cấu hình, images[id] = "kv:<mã băm>". */
+const ANH = /^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/;
+async function ghiAnh(h, text) {
+  if (!KHOA.test(h)) throw loi(400, 'Mã ảnh không hợp lệ');
+  if (!ANH.test(text)) throw loi(400, 'Không phải ảnh');
+  if (text.length > TOI_DA) throw loi(413, 'Một ảnh riêng quá lớn sau khi thu nhỏ. Thử ảnh khác.');
+  if (coKho()) return redis(['SET', 'lv:anh:' + h, text]);
+  try { fs.mkdirSync(path.join(THU_MUC, 'anh'), { recursive: true }); fs.writeFileSync(path.join(THU_MUC, 'anh', h + '.txt'), text); }
+  catch (e) { throw loi(501, 'Máy chủ chưa có kho lưu mặc định.'); }
+}
+async function docAnh(h) {
+  if (!KHOA.test(h)) return null;
+  if (coKho()) return redis(['GET', 'lv:anh:' + h]);
+  const f = path.join(THU_MUC, 'anh', h + '.txt'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+}
+// Thay "kv:<mã>" trong cfg.images bằng ảnh thật trước khi vẽ
+async function moAnh(cfg) {
+  const im = cfg && cfg.images; if (!im || typeof im !== 'object') return cfg;
+  const out = {}; for (const [k, v] of Object.entries(im)) { const m = /^kv:([0-9a-f]{32})$/.exec(v); out[k] = m ? await docAnh(m[1]).catch(() => null) : v; if (!out[k]) delete out[k]; }
+  return { ...cfg, images: out };
+}
+module.exports = { doc, docChung, ghi, ghiAnh, moAnh, xuLyMacDinh };

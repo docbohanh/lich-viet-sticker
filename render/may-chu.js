@@ -34,7 +34,8 @@ async function xuLy(url, res, req) {
     // Thứ tự ưu tiên: ID mẫu gán trong phím tắt, rồi mặc định chung (bấm "Đặt mặc định"), rồi cấu hình gửi kèm, rồi mặc định theo mã.
     // Nhờ mặc định chung, phím tắt cũ không gán ID cũng nhận ảnh mới mà không phải cài lại. &rieng=1 bỏ qua mặc định chung.
     const than = req ? await docThan(req) : '', chung = id || q.get('rieng') ? null : await kho.docChung();
-    const cfg = id ? await layCauHinh(id) : chung || (than ? JSON.parse(than) : k ? (await kho.doc(k) || {}) : {});
+    const cfg0 = id ? await layCauHinh(id) : chung || (than ? JSON.parse(than) : k ? (await kho.doc(k) || {}) : {});
+    const cfg = await kho.moAnh(cfg0);
     if (!cfg || typeof cfg !== 'object') throw new Error('cấu hình không hợp lệ');
     const buf = await anh({ cfg, ngay, w: q.get('w'), h: q.get('h') });
     res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(buf);

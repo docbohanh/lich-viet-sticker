@@ -459,11 +459,27 @@
   let khoa = ''; try { khoa = okKhoa(localStorage.getItem(khoaKey) || ''); } catch (e) { /* chưa có */ }
   if (!khoa) { khoa = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(khoaKey, khoa); } catch (e) { /* chỉ dùng trong lần mở này */ } }
   const daCai = () => { try { return localStorage.getItem(khoaKey + ':pt') === khoa; } catch (e) { return false; } };
+  const bam = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  async function nhoAnh(src, toiDa = 600e3) { // thu nhỏ ảnh quá lớn (giữ nền trong suốt) để gửi được lên kho
+    if (src.length <= toiDa) return src;
+    const im = await Stickers.loadImg(src); let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, out = src;
+    for (let z = Math.min(1, 900 / Math.max(w, h)); out.length > toiDa && z > .1; z *= .75) {
+      const c = el('canvas'); c.width = Math.max(1, Math.round(w * z)); c.height = Math.max(1, Math.round(h * z)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const webp = c.toDataURL('image/webp', .9); out = webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+    }
+    return out;
+  }
   async function datMacDinh(note = say) {
     if (!srv) { openAuto(); aNote('Nhập địa chỉ máy chủ ảnh để đặt mặc định.'); return false; }
     try {
-      const r = await fetch(`${srv}/api/macdinh?k=${khoa}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pack1('Mặc định')) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.loi || `Máy chủ ảnh báo lỗi ${r.status}.`), { srv: 1 });
+      const gui = async (q, body) => { const r = await fetch(`${srv}/api/macdinh?${q}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.loi || `Máy chủ ảnh báo lỗi ${r.status}.`), { srv: 1 }); };
+      // Ảnh riêng gửi tách từng ảnh (mỗi lần dưới 1 MB), cấu hình chỉ giữ mã ảnh "kv:<mã băm>"
+      const conf = pack1('Mặc định'), imgs = Object.entries(conf.images); conf.images = {};
+      for (const [n, [id, src]] of imgs.entries()) {
+        note(`Đang gửi ảnh riêng ${n + 1}/${imgs.length}…`); const v = await nhoAnh(src), h = await bam(v);
+        await gui(`k=${khoa}&anh=${h}`, v); conf.images[id] = 'kv:' + h;
+      }
+      await gui(`k=${khoa}`, JSON.stringify(conf));
     } catch (e) {
       note(e.srv ? e.message : hosted ? 'Artifact không gửi được tới máy chủ ảnh. Mở trang ngay trên máy chủ ảnh (link Vercel) rồi bấm Đặt mặc định.' : 'Không kết nối được máy chủ ảnh.'); return false;
     }
