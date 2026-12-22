@@ -31,7 +31,7 @@ const folderShortcut = {
 const bg = {"light": "iVBORw0KGgoAAAANSUhEUgAABJIAAAnkAQMAAABsj9lAAAAABlBMVEX06NX06NXwmaPGAAABgklEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4GuBsAAQJB1P4AAAAASUVORK5CYII=", "dark": "iVBORw0KGgoAAAANSUhEUgAABJIAAAnkAQMAAABsj9lAAAAABlBMVEUbJDMbJDNE4lk9AAABgklEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4GuBsAAQJB1P4AAAAASUVORK5CYII="};
 // id: ID cấu hình điền sẵn; khi để trống, phím tắt dùng cfg.defaultId. cfg.server: địa chỉ máy chủ ảnh
 function artifactShortcut(id = '', cfg = {}) {
-  const { server = '', defaultId = '', cauHinh = '' } = cfg; // cauHinh: JSON cấu hình gửi kèm khi không có ID
+  const { server = '', defaultId = '', cauHinh = '', base = ART, fallbackId = DU_PHONG } = cfg; // cauHinh: JSON cấu hình gửi kèm khi không có ID
   const A = []; let n = 0;
   const uid = () => `A7C3E1D0-52B4-4F6A-8E19-0000000000${(++n).toString(16).toUpperCase().padStart(2, '0')}`;
   const add = (id, p) => { const UUID = uid(); A.push(act(id, { UUID, ...p })); return UUID; };
@@ -59,8 +59,18 @@ function artifactShortcut(id = '', cfg = {}) {
   const pre = server.replace(/\/+$/, '') + '/api/anh?id=', mid = '&ngay=';
   const body = cauHinh ? text(cauHinh) : null; // máy chủ không lưu mẫu: gửi cấu hình trong thân yêu cầu POST
   const file = add('downloadurl', { ...(body ? { WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(body) } : { WFHTTPMethod: 'GET' }), WFURL: { Value: { string: pre + '\uFFFC' + mid + '\uFFFC', attachmentsByRange: { [`{${pre.length}, 1}`]: out(chosen), [`{${pre.length + 1 + mid.length}, 1}`]: out(date) } }, WFSerializationType: 'WFTextTokenString' } });
-  const photo = picture(file);
-  // Không lấy được ảnh (mất mạng, máy chủ lỗi) thì dừng, giữ nguyên hình nền cũ
+  const named = n => ({ Value: { Type: 'Variable', VariableName: n }, WFSerializationType: 'WFTextTokenAttachment' });
+  const keepImg = id => add('setvariable', { WFVariableName: 'AnhLich', WFInput: attach(id) });
+  const first = picture(file);
+  when(first, 100, null, () => keepImg(first), () => {
+    // Máy chủ ảnh lỗi: lấy ảnh làm sẵn trên artifact (danh mục {"yyyy-mm-dd": link ảnh}), nếu có ảnh cho hôm nay
+    if (!fallbackId) return;
+    const dict = add('detect.dictionary', { WFInput: attach(add('downloadurl', { WFHTTPMethod: 'GET', WFURL: base.replace(/\/+$/, '') + '/_blob/' + fallbackId })) });
+    const url = add('getvalueforkey', { WFInput: attach(dict), WFGetDictionaryValueType: 'Value', WFDictionaryKey: token('\uFFFC', 0, out(date)) });
+    when(url, 100, null, () => { const img = picture(add('downloadurl', { WFHTTPMethod: 'GET', WFURL: token('\uFFFC', 0, out(url)) })); when(img, 100, null, () => keepImg(img)); });
+  });
+  const photo = picture(add('getvariable', { WFVariable: named('AnhLich') }));
+  // Không lấy được ảnh ở cả hai nơi (mất mạng, máy chủ lỗi, hết ảnh làm sẵn) thì dừng, giữ nguyên hình nền cũ
   when(photo, 100, null, () => {
     when(mode, 5, '4', () => { // màn hình chính: nền trơn sáng hoặc tối
       // Chỉ so sánh với kết quả của hành động Văn bản hay Chi tiết thiết bị; so với "Nếu kết quả" thì iOS báo thiếu giá trị
@@ -89,6 +99,9 @@ const xml = v => Array.isArray(v) ? `<array>${v.map(xml).join('')}</array>` : ty
 const plist = w => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">${xml(w)}</plist>\n`;
 
 
+// Kho ảnh làm sẵn trên artifact, dùng khi máy chủ ảnh lỗi
+// (bộ ảnh mặc định 22/12/2026 đến 09/02/2027, cỡ 1170×2532)
+const ART = 'https://fabcd7cf-396c-4b58-811b-922029ca5772.frame.claudeusercontent.com', DU_PHONG = '50e9eac3361d44639c5103e897319bd5';
 // Tệp chạy trên Mac để ký phím tắt, đóng gói cùng phím tắt khi tải từ trang
 const KY = "#!/bin/bash\n# K\u00fd ph\u00edm t\u1eaft LichVietSticker tr\u00ean macOS. B\u1ea3n \u0111\u00e3 k\u00fd n\u1eb1m trong th\u01b0 m\u1ee5c DaKy.xxxxxx.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nname=\"LichVietSticker.shortcut\"\ndst=\"\"; tmp=\"\"\n\nfinish() {\n  code=$?\n  [ -n \"$tmp\" ] && rm -rf \"$tmp\"\n  if [ \"$code\" -ne 0 ]; then\n    [ -n \"$dst\" ] && rmdir \"$dst\" 2>/dev/null || true\n    echo\n    echo \"Ch\u01b0a k\u00fd \u0111\u01b0\u1ee3c (m\u00e3 l\u1ed7i $code). Ch\u1ee5p l\u1ea1i c\u1eeda s\u1ed5 n\u00e0y \u0111\u1ec3 ki\u1ec3m tra.\"\n    echo \"L\u1ec7nh k\u00fd c\u1ea7n c\u00f3 m\u1ea1ng v\u00e0 macOS 12 tr\u1edf l\u00ean.\"\n  fi\n}\ntrap finish EXIT\n\nif [ ! -f \"$name\" ]; then\n  echo \"Kh\u00f4ng th\u1ea5y $name. H\u00e3y gi\u1ea3i n\u00e9n v\u00e0 \u0111\u1ec3 hai t\u1ec7p c\u00f9ng m\u1ed9t th\u01b0 m\u1ee5c.\"\n  exit 1\nfi\n\n/usr/bin/plutil -lint \"$name\"\ntmp=\"$(mktemp -d)\"\ncp \"$name\" \"$tmp/$name\"\n/usr/bin/plutil -convert binary1 \"$tmp/$name\"\ndst=\"$(mktemp -d \"$PWD/DaKy.XXXXXX\")\"\necho \"\u0110ang k\u00fd...\"\n/usr/bin/shortcuts sign --mode anyone --input \"$tmp/$name\" --output \"$dst/$name\"\ntest -s \"$dst/$name\"\n\necho\necho \"\u0110\u00e3 k\u00fd xong: $dst/$name\"\necho \"M\u1edf t\u1ec7p n\u00e0y \u0111\u1ec3 th\u00eam v\u00e0o app Ph\u00edm t\u1eaft.\"\n/usr/bin/open \"$dst\"\n";
 const api = { artifactShortcut, folderShortcut, plist, KY };
