@@ -140,3 +140,9 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
   #msg{color:#fff4dc;text-align:center;min-height:0;margin:0}
   body.live main{padding-bottom:54dvh}
 }
+
+/* Cuộn trong hộp thoại trên Safari iOS: không truyền thao tác vuốt xuống nền */
+dialog{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+dialog[open]{overflow-y:auto}
+dialog::backdrop{touch-action:none}
+html.khoa,html.khoa body{overflow:hidden;overscroll-behavior:none}

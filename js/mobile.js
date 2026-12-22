@@ -48,6 +48,16 @@
   $('grid').addEventListener('click', e => { if (mq.matches && openId === 'pSt' && e.target.closest('button') && !e.target.closest('.del, .new, .tool')) setTimeout(() => sheet.classList.add('min'), 50); });
   $('shT').addEventListener('click', () => sheet.classList.remove('min'));
   sheet.addEventListener('close', () => sheet.classList.remove('min'));
+  // Safari iOS: khi có hộp thoại chặn trang, khoá cuộn nền để thao tác vuốt cuộn nội dung hộp thoại
+  let lockY = null;
+  function lockCheck() {
+    const modal = [...document.querySelectorAll('dialog[open]')].some(d => { try { return d.matches(':modal'); } catch (e) { return d !== sheet || !sheet.classList.contains('live'); } });
+    const b = document.body.style;
+    if (modal && lockY === null) { lockY = scrollY; Object.assign(b, { position: 'fixed', top: -lockY + 'px', left: '0', right: '0', width: '100%' }); document.documentElement.classList.add('khoa'); }
+    else if (!modal && lockY !== null) { Object.assign(b, { position: '', top: '', left: '', right: '', width: '' }); document.documentElement.classList.remove('khoa'); scrollTo(0, lockY); lockY = null; }
+  }
+  const watch = new MutationObserver(() => requestAnimationFrame(lockCheck));
+  document.querySelectorAll('dialog').forEach(d => watch.observe(d, { attributes: true, attributeFilter: ['open'] }));
   // Rời khổ điện thoại thì trả mọi khối về trang
   mq.addEventListener('change', () => { if (!mq.matches) { close(); if (menu.open) menu.close(); } });
 })();
