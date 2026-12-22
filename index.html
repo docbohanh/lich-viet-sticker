@@ -32,11 +32,6 @@
 <main>
   <div class="top">
     <section class="col-img" aria-label="Tờ lịch">
-      <div id="wallOpt">
-        <label class="field">Máy của bạn <select id="dev"></select></label>
-        <label class="field">Khoảng trống phía trên <select id="gap"><option value="clock">Đủ cho đồng hồ</option><option value="widget">Đồng hồ và hàng widget</option></select></label>
-        <label class="ck"><input type="checkbox" id="lockOn"> Xem thử trên màn hình khoá</label>
-      </div>
       <div id="stage"><canvas id="cv" aria-hidden="true" width="1080" height="1556"></canvas><img id="shot" alt="Tờ lịch" hidden><div id="lock" hidden aria-hidden="true"><p id="lkD"></p><p id="lkT"></p><div id="lkW"><i></i><i></i><i class="w"></i></div><div id="lkBtn"><i><svg viewBox="0 0 24 24"><path d="M8 3h8v3l-2 4v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 6z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.500a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></svg></i></div></div><div id="hits"></div></div>
       <p id="tip" class="note"></p>
       <button id="setWall" class="btn main full">Đặt làm hình nền</button>
@@ -49,7 +44,8 @@
       <p id="msg" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="col-st panel" id="pSt" aria-labelledby="hSt">
+    <div class="col-st">
+    <section class="panel" id="pSt" aria-labelledby="hSt">
       <h2 id="hSt">Sticker</h2>
       <div id="edit" hidden>
         <div class="row"><b id="eName"></b><button id="eDone" class="link">Xong</button></div>
@@ -74,6 +70,25 @@
           <select id="scope"><option value="d">Chỉ ngày này</option><option value="y">Ngày này hằng năm</option><option value="m">Cả tháng này, hằng năm</option><option value="all">Mọi ngày</option></select></label>
       </div>
     </section>
+      <section class="panel" id="pWall" aria-labelledby="hWall">
+        <h2 id="hWall">Màn hình điện thoại</h2>
+        <div id="wallOpt">
+        <label class="field">Máy của bạn <select id="dev"></select></label>
+        <label class="field">Khoảng trống phía trên <select id="gap"><option value="clock">Đủ cho đồng hồ</option><option value="widget">Đồng hồ và hàng widget</option></select></label>
+        <label class="ck"><input type="checkbox" id="lockOn"> Xem thử trên màn hình khoá</label>
+      </div>
+      </section>
+      <section class="panel" id="pMk" aria-labelledby="hMk">
+        <h2 id="hMk">Ngày đặc biệt của tôi</h2>
+        <p class="note">Giỗ, sinh nhật, kỷ niệm theo âm hoặc dương lịch, lặp lại hằng năm.</p>
+        <ul id="marks"></ul>
+        <form id="fMark">
+          <input id="mkName" maxlength="40" placeholder="Tên ngày" aria-label="Tên ngày" required>
+          <div class="row"><input id="mkD" type="number" min="1" max="31" placeholder="Ngày" aria-label="Ngày" required><input id="mkM" type="number" min="1" max="12" placeholder="Tháng" aria-label="Tháng" required>
+            <select id="mkL" aria-label="Loại lịch"><option value="1">Âm lịch</option><option value="0">Dương lịch</option></select><button class="btn main sm">Lưu</button></div>
+        </form>
+      </section>
+    </div>
 
     <div class="col-bg">
       <button id="lsOpen" class="lsCard"><span><b>Lập lá số tử vi</b><small>Miễn phí, xem theo giờ sinh</small></span><i aria-hidden="true">›</i></button>
@@ -91,16 +106,6 @@
         <h3>Nền</h3>
         <div id="bgs" class="picks"></div>
         <label class="btn sm file">Dùng ảnh của bạn làm nền<input type="file" id="bgFile" accept="image/*"></label>
-      </section>
-      <section class="panel" id="pMk" aria-labelledby="hMk">
-        <h2 id="hMk">Ngày đặc biệt của tôi</h2>
-        <p class="note">Giỗ, sinh nhật, kỷ niệm theo âm hoặc dương lịch, lặp lại hằng năm.</p>
-        <ul id="marks"></ul>
-        <form id="fMark">
-          <input id="mkName" maxlength="40" placeholder="Tên ngày" aria-label="Tên ngày" required>
-          <div class="row"><input id="mkD" type="number" min="1" max="31" placeholder="Ngày" aria-label="Ngày" required><input id="mkM" type="number" min="1" max="12" placeholder="Tháng" aria-label="Tháng" required>
-            <select id="mkL" aria-label="Loại lịch"><option value="1">Âm lịch</option><option value="0">Dương lịch</option></select><button class="btn main sm">Lưu</button></div>
-        </form>
       </section>
     </div>
   </div>
