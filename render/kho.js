@@ -70,4 +70,29 @@ async function moAnh(cfg) {
   const out = {}; for (const [k, v] of Object.entries(im)) { const m = /^kv:([0-9a-f]{32})$/.exec(v); out[k] = m ? await docAnh(m[1]).catch(() => null) : v; if (!out[k]) delete out[k]; }
   return { ...cfg, images: out };
 }
-module.exports = { doc, docChung, ghi, ghiAnh, moAnh, xuLyMacDinh };
+/* Mẫu cấu hình có tên ("Mẫu cấu hình của tôi") khi trang chạy trên máy chủ ảnh: lưu theo ID = md5 nội dung,
+   để phím tắt gán ID mẫu tải đúng ảnh của mẫu (ID mẫu được ưu tiên hơn mặc định chung). */
+async function ghiMau(text) {
+  if (text.length > TOI_DA) throw loi(413, 'Mẫu quá lớn. Ảnh riêng phải gửi tách trước.');
+  const o = JSON.parse(text); if (!o || typeof o !== 'object' || Array.isArray(o)) throw loi(400, 'Cấu hình không hợp lệ');
+  const id = require('crypto').createHash('md5').update(text).digest('hex');
+  if (coKho()) { await redis(['SET', 'lv:mau:' + id, text]); return id; }
+  try { fs.mkdirSync(path.join(THU_MUC, 'mau'), { recursive: true }); fs.writeFileSync(path.join(THU_MUC, 'mau', id + '.json'), text); return id; }
+  catch (e) { throw loi(501, 'Máy chủ chưa có kho lưu mẫu.'); }
+}
+async function docMau(id) {
+  if (!KHOA.test(id)) return null;
+  if (coKho()) { const v = await redis(['GET', 'lv:mau:' + id]); return v ? JSON.parse(v) : null; }
+  const f = path.join(THU_MUC, 'mau', id + '.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+}
+// POST /api/cauhinh: thân là JSON mẫu (ảnh riêng đã thay bằng "kv:<mã>"), trả về { id }
+async function xuLyMau(req, res) {
+  const gui = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  try {
+    if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận POST' });
+    let t = ''; for await (const d of req) { t += d; if (t.length > TOI_DA * 1.2) break; }
+    if (!t && req.body) t = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
+    gui(200, { id: await ghiMau(t.trim()) });
+  } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
+}
+module.exports = { doc, docChung, ghi, ghiAnh, moAnh, ghiMau, docMau, xuLyMau, xuLyMacDinh };

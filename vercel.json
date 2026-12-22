@@ -11,6 +11,9 @@
     "api/dangnhap.js": {
       "maxDuration": 10,
       "includeFiles": "render/**"
+    },
+    "api/cauhinh.js": {
+      "maxDuration": 10
     }
   }
 }

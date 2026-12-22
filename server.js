@@ -16,10 +16,7 @@ http.createServer((req, res) => {
     if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/json' }); return fs.createReadStream(f).pipe(res); }
   }
   if (p === '/api/macdinh') return require('./render/kho.js').xuLyMacDinh(req, res); // cấu hình mặc định cho phím tắt
-  if (p === '/api/cauhinh' && req.method === 'POST') { // trang chạy local lưu mẫu cấu hình để phím tắt dùng
-    let body = ''; req.setEncoding('utf8'); req.on('data', d => { body += d; if (body.length > 8e6) req.destroy(); });
-    return req.on('end', () => { try { const id = require('./render/may-chu.js').luu(body); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id })); } catch (e) { res.writeHead(400); res.end(String(e.message)); } });
-  }
+  if (p === '/api/cauhinh') return require('./render/kho.js').xuLyMau(req, res); // mẫu cấu hình có tên
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
   const sc = /^\/(LichVietSticker|LichViet)\.shortcut$/.exec(p);
   if (sc) { // phím tắt iOS, tự ký khi chạy trên macOS

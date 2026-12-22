@@ -11,7 +11,7 @@ async function layCauHinh(id) { // tệp cấu hình trên artifact; mẫu cũ c
   if (!id) return {}; if (cache.has(id)) return cache.get(id);
   const get = async k => {
     const f = path.join(THU_MUC, k + '.json'); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); const r = await fetch(`${BASE}/_blob/${k}`); if (!r.ok) throw new Error('không tìm thấy cấu hình ' + k); return r.json(); };
-  let c = await get(id); if (/^[0-9a-f]{32}$/.test(c._cauHinh || '')) c = await get(c._cauHinh);
+  let c = await kho.docMau(id).catch(() => null) || await get(id); if (/^[0-9a-f]{32}$/.test(c._cauHinh || '')) c = await get(c._cauHinh);
   cache.set(id, c); if (cache.size > 200) cache.delete(cache.keys().next().value); return c;
 }
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // giờ Việt Nam

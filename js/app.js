@@ -426,7 +426,7 @@
     if (!canSave()) { const l = okItem({ data: conf, name, at: Date.now() }); if (md) setDefault(l, false); list.unshift(l); if (keepList()) say(`Đã lưu mẫu “${name}” trong trình duyệt này.`); else { list.shift(); return null; } drawCfg(); return l; }
     $('cSave').disabled = true; $('cSave').textContent = 'Đang lưu…';
     try {
-      const k = await put(json(conf)), l = okItem({ id: k, name, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`, at: Date.now() });
+      const k = await put(json(store2 ? conf : await tachAnh(conf, say))), l = okItem({ id: k, name, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`, at: Date.now() });
       list = list.filter(x => x.id !== k); list.unshift(l); if (md) setDefault(l, false); keepList(); stopCfg(); drawCfg(); push(l);
       say(l.md ? `Đã lưu “${name}” làm mẫu mặc định của phím tắt.` : `Đã lưu “${name}”. Sao chép ID rồi dán vào phím tắt để dùng mẫu này.`); return l;
     } catch (e) {
@@ -442,7 +442,16 @@
   // Phím tắt dùng mẫu này khi ô ID để trống; đóng gói cùng tệp ký trên Mac
   async function getShortcut(l, say = cNote) {
     if (!srv) { $('cfg').close(); openAuto(); return aNote('Nhập địa chỉ máy chủ ảnh trước khi tải phím tắt.'); }
-        let data = ''; if (!HEX.test(l.id)) { try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (e) { return say('Không đọc được cấu hình của mẫu này.'); } } // mẫu không có ID: gửi cấu hình kèm phím tắt
+    let data = '';
+    if (!HEX.test(l.id)) { // mẫu chỉ có trong trình duyệt: lưu lên máy chủ ảnh để có ID (ID mẫu được ưu tiên hơn mặc định chung)
+      try {
+        if (store2 || !canSave()) throw new Error('khong');
+        say('Đang lưu mẫu lên máy chủ ảnh…'); const k = await put(json(await tachAnh(l.data, say)));
+        Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` }); delete l.data; keepList(); drawCfg();
+      } catch (e) { // không lưu được: gửi cấu hình kèm phím tắt (khi đã đặt mặc định chung thì ảnh sẽ theo mặc định)
+        try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (x) { return say('Không đọc được cấu hình của mẫu này.'); }
+      }
+    }
     setDefault(l); const ok = await zipShortcut(data ? { server: srv, cauHinh: data } : { server: srv, defaultId: l.id });
     say(ok ? `Đã tải phím tắt dùng “${l.name}”. Trên Mac: giải nén, chạy KyTrenMac.command, rồi mở tệp đã ký để cài.` : $('msg').textContent);
   }
@@ -466,17 +475,25 @@
     }
     return out;
   }
+  async function guiMayChu(goc, q, body) {
+    const r = await fetch(`${goc}/api/macdinh?${q}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }); const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.loi || `Máy chủ ảnh báo lỗi ${r.status}.`), { srv: 1, code: r.status === 404 ? 'local' : undefined });
+  }
+  // Ảnh riêng gửi tách từng ảnh (mỗi lần dưới 1 MB), cấu hình chỉ giữ mã ảnh "kv:<mã băm>"
+  async function tachAnh(conf, note = () => {}, goc = '') {
+    const imgs = Object.entries(conf.images || {}), out = { ...conf, images: {} };
+    for (const [n, [id, src]] of imgs.entries()) {
+      if (/^kv:[0-9a-f]{32}$/.test(src)) { out.images[id] = src; continue; }
+      note(`Đang gửi ảnh riêng ${n + 1}/${imgs.length}…`); const v = await nhoAnh(src), h = await bam(v);
+      await guiMayChu(goc, `anh=${h}`, v); out.images[id] = 'kv:' + h;
+    }
+    return out;
+  }
   async function datMacDinh(note = say) {
     if (!srv) { openAuto(); aNote('Nhập địa chỉ máy chủ ảnh để đặt mặc định.'); return false; }
     try {
-      const gui = async (q, body) => { const r = await fetch(`${srv}/api/macdinh?${q}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.loi || `Máy chủ ảnh báo lỗi ${r.status}.`), { srv: 1 }); };
-      // Ảnh riêng gửi tách từng ảnh (mỗi lần dưới 1 MB), cấu hình chỉ giữ mã ảnh "kv:<mã băm>"
-      const conf = pack1('Mặc định'), imgs = Object.entries(conf.images); conf.images = {};
-      for (const [n, [id, src]] of imgs.entries()) {
-        note(`Đang gửi ảnh riêng ${n + 1}/${imgs.length}…`); const v = await nhoAnh(src), h = await bam(v);
-        await gui(`k=${khoa}&anh=${h}`, v); conf.images[id] = 'kv:' + h;
-      }
-      await gui(`k=${khoa}`, JSON.stringify(conf));
+      const conf = await tachAnh(pack1('Mặc định'), note, srv);
+      await guiMayChu(srv, `k=${khoa}`, JSON.stringify(conf));
     } catch (e) {
       note(e.srv ? e.message : hosted ? 'Artifact không gửi được tới máy chủ ảnh. Mở trang ngay trên máy chủ ảnh (link Vercel) rồi bấm Đặt mặc định.' : 'Không kết nối được máy chủ ảnh.'); return false;
     }
