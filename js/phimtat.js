@@ -61,13 +61,14 @@ function artifactShortcut(id = '', cfg = {}) {
   const file = add('downloadurl', { ...(body ? { WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(body) } : { WFHTTPMethod: 'GET' }), WFURL: { Value: { string: pre + '\uFFFC' + mid + '\uFFFC', attachmentsByRange: { [`{${pre.length}, 1}`]: out(chosen), [`{${pre.length + 1 + mid.length}, 1}`]: out(date) } }, WFSerializationType: 'WFTextTokenString' } });
   const named = n => ({ Value: { Type: 'Variable', VariableName: n }, WFSerializationType: 'WFTextTokenAttachment' });
   const keepImg = id => add('setvariable', { WFVariableName: 'AnhLich', WFInput: attach(id) });
-  const first = picture(file);
-  when(first, 100, null, () => keepImg(first), () => {
+  // Chỉ nhận khi máy chủ trả về tệp JPEG: trang báo lỗi dạng chữ mà đưa qua "Lấy ảnh" sẽ bị biến thành ảnh chụp chữ
+  const isJpg = f => add('properties.files', { WFInput: attach(f), WFContentItemPropertyName: 'File Extension' });
+  when(isJpg(file), 99, 'jp', () => keepImg(picture(file)), () => {
     // Máy chủ ảnh lỗi: lấy ảnh làm sẵn trên artifact (danh mục {"yyyy-mm-dd": link ảnh}), nếu có ảnh cho hôm nay
     if (!fallbackId) return;
     const dict = add('detect.dictionary', { WFInput: attach(add('downloadurl', { WFHTTPMethod: 'GET', WFURL: base.replace(/\/+$/, '') + '/_blob/' + fallbackId })) });
     const url = add('getvalueforkey', { WFInput: attach(dict), WFGetDictionaryValueType: 'Value', WFDictionaryKey: token('\uFFFC', 0, out(date)) });
-    when(url, 100, null, () => { const img = picture(add('downloadurl', { WFHTTPMethod: 'GET', WFURL: token('\uFFFC', 0, out(url)) })); when(img, 100, null, () => keepImg(img)); });
+    when(url, 100, null, () => { const f = add('downloadurl', { WFHTTPMethod: 'GET', WFURL: token('\uFFFC', 0, out(url)) }); when(isJpg(f), 99, 'jp', () => keepImg(picture(f))); });
   });
   const photo = picture(add('getvariable', { WFVariable: named('AnhLich') }));
   // Không lấy được ảnh ở cả hai nơi (mất mạng, máy chủ lỗi, hết ảnh làm sẵn) thì dừng, giữ nguyên hình nền cũ

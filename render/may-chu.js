@@ -22,6 +22,12 @@ async function docThan(req) {
   if (!s && req.body) s = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
   return s.trim();
 }
+// Lỗi: trình duyệt thấy chữ để dò lỗi; phím tắt nhận thân rỗng (không có gì để biến thành ảnh), lý do nằm ở header X-Loi
+function traLoi(req, res, code, text) {
+  const html = /text\/html/.test((req && req.headers && req.headers.accept) || '');
+  res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Loi': encodeURIComponent(text.slice(0, 300)), 'Access-Control-Allow-Origin': '*' });
+  res.end(html ? text : '');
+}
 async function xuLy(url, res, req) {
   const q = new URL(url, 'http://x').searchParams, id = (q.get('id') || '').match(/[0-9a-f]{32}/)?.[0] || '', k = (q.get('k') || '').match(/^[0-9a-f]{32}$/)?.[0] || '', ngay = parse(q.get('ngay') || '') ? q.get('ngay') : homNay();
   try {
@@ -29,6 +35,6 @@ async function xuLy(url, res, req) {
     if (!cfg || typeof cfg !== 'object') throw new Error('cấu hình không hợp lệ');
     const buf = await anh({ cfg, ngay, w: q.get('w'), h: q.get('h') });
     res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': (req && req.method === 'POST') || (!id && k) ? 'no-store' : 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
-  } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Lỗi: ' + e.message); }
+  } catch (e) { traLoi(req, res, 404, 'Lỗi: ' + e.message); }
 }
-module.exports = { xuLy, luu };
+module.exports = { xuLy, luu, traLoi };
