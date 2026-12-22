@@ -7,6 +7,9 @@
     },
     "api/macdinh.js": {
       "maxDuration": 10
+    },
+    "api/dangnhap.js": {
+      "maxDuration": 10
     }
   }
 }

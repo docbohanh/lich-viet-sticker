@@ -18,6 +18,15 @@ Mở trên điện thoại cùng Wi-Fi: `npm run lan`, rồi vào địa chỉ i
 
 Màn chính chỉ có hình nền điện thoại cùng thanh trên gồm ngày dương, ngày âm và nút chuyển ngày (chạm vào ngày để chọn ngày khác). Nút menu bên trái mở các khối Sticker, Kiểu lịch và nền, Lịch tháng, Mẫu cấu hình… trong hộp thoại; nút bên phải mở phần chọn cỡ máy và khoảng trống. Bảng Sticker và Kiểu lịch mở từ dưới lên, không chặn trang, để vừa chỉnh vừa kéo sticker. Mã nằm ở `js/mobile.js`, dùng chung các khối của trang (chuyển vào hộp thoại khi mở, trả về khi đóng).
 
+## Mã truy cập trên Vercel
+
+`middleware.js` chặn người lạ: chưa đăng nhập thì mọi trang hiện ô nhập mã. Mã đúng thì trình duyệt được ghi nhớ 30 ngày (cookie `lv_phien`, ký HMAC).
+
+- Mã băm bcrypt mặc định nằm trong `render/phien.js`. Nên đặt biến môi trường `MA_TRUY_CAP_BCRYPT` trên Vercel (tạo bằng `node -e "console.log(require('bcryptjs').hashSync('mã mới', 12))"`) và xoá mã băm khỏi mã nguồn nếu repo công khai.
+- Khoá ký cookie lấy từ `PHIEN_BI_MAT`, không có thì dùng `KV_REST_API_TOKEN`. Đổi khoá này là đăng xuất mọi máy.
+- Có Upstash thì mỗi địa chỉ IP chỉ được nhập sai 10 lần trong 15 phút.
+- Không chặn `/api/anh`, để phím tắt tải được ảnh. Chạy `server.js` ở máy nhà thì không có mã truy cập.
+
 ## Phím tắt tự đổi hình nền
 
 Mỗi ngày phím tắt `LichVietSticker` tải ảnh hôm nay từ máy chủ ảnh:
