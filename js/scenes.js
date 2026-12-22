@@ -303,7 +303,7 @@
     ['iPhone XR, 11', 828, 1792], ['iPhone XS Max, 11 Pro Max', 1242, 2688], ['iPhone SE 2, SE 3, 8', 750, 1334]
   ];
   // Phần chiều cao để trống phía trên, và vị trí đáy thẻ (dưới đó là nút đèn pin, camera)
-  const TOP = { clock: .255, widget: .35 }, BOTTOM = .855;
+  const TOP = { clock: .29, widget: .37 }, BOTTOM = .855;
   function layout(wall) {
     if (!wall) return { px: W, H: 1556, oy: 0, k: 1 };
     const H = W * wall.h / wall.w, k = Math.min(1, (BOTTOM - TOP[wall.top]) * H / 1424);
