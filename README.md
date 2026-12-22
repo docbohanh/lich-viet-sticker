@@ -44,6 +44,16 @@ Có hai cách máy chủ nhận cấu hình:
 
 Cấu hình được tải từ kho của artifact (`https://fabcd7cf-….frame.claudeusercontent.com/_blob/<ID>`). Đổi nguồn bằng biến môi trường `KHO`. Khi chạy `server.js`, mẫu lưu từ trang local nằm trong `data/cau-hinh/` và được đọc trước.
 
+### Đặt mặc định
+
+Nút **Đặt mặc định** gửi mọi tuỳ chọn hiện tại (cỡ máy, kiểu lịch, nền, sticker, ngày đặc biệt) lên máy chủ ảnh, lưu theo **mã mặc định** của máy (32 ký tự, xem và đổi trong hộp thoại Tải phím tắt). Phím tắt tải bằng nút "Đặt mặc định và tải phím tắt" mang sẵn mã này (`/api/anh?k=<mã>`), nên sau đó chỉ cần bấm Đặt mặc định là ảnh hôm sau đổi theo, không phải cài lại phím tắt.
+
+- Máy chủ lưu mặc định vào Upstash Redis nếu có biến `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (hoặc `KV_REST_API_URL`, `KV_REST_API_TOKEN`). Trên Vercel: mở Storage, thêm Upstash Redis (miễn phí) vào dự án rồi triển khai lại.
+- Chạy `server.js` thì lưu vào `data/mac-dinh/`.
+- Artifact thường không gửi được tới máy chủ khác, nên hãy bấm Đặt mặc định trên trang mở ngay từ máy chủ ảnh.
+- Cấu hình tối đa khoảng 900 KB (ảnh riêng tải lên chiếm nhiều nhất).
+- Ưu tiên khi vẽ: cấu hình gửi kèm, rồi ID mẫu dán vào phím tắt, rồi mặc định theo mã.
+
 ### Tải phím tắt
 
 Trên trang, bật chế độ hình nền điện thoại rồi bấm **Tải phím tắt tự đổi mỗi ngày**:
@@ -78,6 +88,7 @@ Sửa các bước trong `js/phimtat.js`, địa chỉ mặc định trong `shor
 | `js/config.js` | Link iCloud của phím tắt |
 | `js/phimtat.js`, `shortcut/build.js` | Dựng phím tắt iOS, ký trên Mac |
 | `render/anh.js`, `render/may-chu.js`, `api/anh.js` | Vẽ ảnh trên máy chủ cho phím tắt |
+| `render/kho.js`, `api/macdinh.js` | Lưu cấu hình mặc định theo mã |
 | `js/tuvi.js`, `js/laso.js` | An lá số tử vi 12 cung và giao diện lá số |
 | `server.js` | Máy chủ tĩnh, có đường dẫn `/lich-am/YYYY-MM-DD` |
 

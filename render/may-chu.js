@@ -1,5 +1,5 @@
-/* Phục vụ /api/anh?id=<ID cấu hình>&ngay=yyyy-mm-dd cho phím tắt. Dùng chung cho server.js và Vercel. */
-const { anh, parse } = require('./anh.js');
+/* Phục vụ /api/anh?id=<ID cấu hình>&k=<khoá mặc định>&ngay=yyyy-mm-dd cho phím tắt. Dùng chung cho server.js và Vercel. */
+const { anh, parse } = require('./anh.js'), kho = require('./kho.js');
 const BASE = process.env.KHO || 'https://fabcd7cf-396c-4b58-811b-922029ca5772.frame.claudeusercontent.com';
 const cache = new Map(), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const THU_MUC = process.env.THU_MUC || path.join(__dirname, '..', 'data', 'cau-hinh'); // mẫu lưu từ trang chạy local
@@ -23,12 +23,12 @@ async function docThan(req) {
   return s.trim();
 }
 async function xuLy(url, res, req) {
-  const q = new URL(url, 'http://x').searchParams, id = (q.get('id') || '').match(/[0-9a-f]{32}/)?.[0] || '', ngay = parse(q.get('ngay') || '') ? q.get('ngay') : homNay();
+  const q = new URL(url, 'http://x').searchParams, id = (q.get('id') || '').match(/[0-9a-f]{32}/)?.[0] || '', k = (q.get('k') || '').match(/^[0-9a-f]{32}$/)?.[0] || '', ngay = parse(q.get('ngay') || '') ? q.get('ngay') : homNay();
   try {
-    const than = req ? await docThan(req) : '', cfg = than ? JSON.parse(than) : await layCauHinh(id);
+    const than = req ? await docThan(req) : '', cfg = than ? JSON.parse(than) : id ? await layCauHinh(id) : k ? (await kho.doc(k) || {}) : {}; // ưu tiên: gửi kèm, ID mẫu, mặc định theo khoá
     if (!cfg || typeof cfg !== 'object') throw new Error('cấu hình không hợp lệ');
     const buf = await anh({ cfg, ngay, w: q.get('w'), h: q.get('h') });
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': req && req.method === 'POST' ? 'no-store' : 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': (req && req.method === 'POST') || (!id && k) ? 'no-store' : 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
   } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Lỗi: ' + e.message); }
 }
 module.exports = { xuLy, luu };

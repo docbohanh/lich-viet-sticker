@@ -43,7 +43,7 @@
       <button id="myCfg" class="btn full">Lưu mẫu cấu hình của tôi</button>
       <button id="autoOpen" class="btn full">Tải phím tắt tự đổi mỗi ngày</button>
       <div class="row under">
-        <button id="undo" class="btn sm" disabled>Hoàn tác</button><button id="redo" class="btn sm" disabled>Làm lại</button>
+        <button id="undo" class="btn sm" disabled>Hoàn tác</button><button id="redo" class="btn sm" disabled>Làm lại</button><button id="setDef" class="btn sm" title="Lưu mọi tuỳ chọn hiện tại làm ảnh mặc định của phím tắt">Đặt mặc định</button>
         <button id="save" class="btn main sm grow">Tải ảnh PNG</button>
       </div>
       <p id="msg" role="status" aria-live="polite"></p>
@@ -146,6 +146,7 @@
     <button data-p="pMk">Ngày đặc biệt của tôi</button>
     <p>Lưu và tự đổi hình nền</p>
     <button data-c="cfgOpen">Mẫu cấu hình của tôi</button>
+    <button data-c="setDef">Đặt mặc định cho phím tắt</button>
     <button data-c="myCfg">Lưu mẫu cấu hình hiện tại</button>
     <button data-c="autoOpen">Tải phím tắt tự đổi mỗi ngày</button>
     <button data-c="save">Tải ảnh PNG</button>
@@ -214,7 +215,9 @@
   <div class="row head"><h2 id="aT">Tải phím tắt LichVietSticker</h2><button id="aClose" class="round" aria-label="Đóng">×</button></div>
   <p class="note">Mỗi ngày phím tắt tải ảnh hôm nay từ máy chủ ảnh, vẽ đúng theo mẫu cấu hình bạn đang dùng. Không tải được ảnh (mất mạng, máy chủ lỗi) thì phím tắt dừng và giữ nguyên hình nền cũ.</p>
   <label class="field">Địa chỉ máy chủ ảnh <input id="aSrv" type="url" inputmode="url" placeholder="https://ten-du-an.vercel.app" autocomplete="off" spellcheck="false"></label>
-  <button id="aGo" class="btn main full">Lưu cấu hình hiện tại và tải phím tắt</button>
+  <label class="field">Mã mặc định của bạn <input id="aKey" maxlength="32" autocomplete="off" spellcheck="false" aria-describedby="aKeyN"></label>
+  <p id="aKeyN" class="note">Phím tắt dùng mã này để lấy ảnh theo cấu hình bạn bấm “Đặt mặc định”. Muốn đặt mặc định từ máy khác (Mac, iPad), dán cùng mã này vào đó. Ai có mã đều đổi được ảnh của bạn, nên đừng chia sẻ.</p>
+  <button id="aGo" class="btn main full">Đặt mặc định và tải phím tắt</button>
   <p id="aMsg" class="note" role="status"></p>
   <section>
     <h3>Cài trên Mac rồi chuyển sang iPhone</h3>

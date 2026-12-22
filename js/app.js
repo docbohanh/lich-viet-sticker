@@ -446,10 +446,30 @@
   async function getShortcut(l, say = cNote) {
     if (!srv) { $('cfg').close(); openAuto(); return aNote('Nhập địa chỉ máy chủ ảnh trước khi tải phím tắt.'); }
         let data = ''; if (!HEX.test(l.id)) { try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (e) { return say('Không đọc được cấu hình của mẫu này.'); } } // mẫu không có ID: gửi cấu hình kèm phím tắt
-    setDefault(l); const xml = PhimTat.plist(PhimTat.artifactShortcut('', data ? { server: srv, cauHinh: data } : { server: srv, defaultId: l.id })), enc = t => new TextEncoder().encode(t), dir = 'LichVietSticker/';
-    const ok = await saveFile('LichVietSticker.zip', zip([{ name: dir + 'LichVietSticker.shortcut', data: enc(xml) }, { name: dir + 'KyTrenMac.command', data: enc(PhimTat.KY), mode: 0o755 }]));
+    setDefault(l); const ok = await zipShortcut(data ? { server: srv, cauHinh: data } : { server: srv, defaultId: l.id });
     say(ok ? `Đã tải phím tắt dùng “${l.name}”. Trên Mac: giải nén, chạy KyTrenMac.command, rồi mở tệp đã ký để cài.` : $('msg').textContent);
   }
+  function zipShortcut(o) { // phím tắt chưa ký kèm tệp ký trên Mac
+    const xml = PhimTat.plist(PhimTat.artifactShortcut('', o)), enc = t => new TextEncoder().encode(t), dir = 'LichVietSticker/';
+    return saveFile('LichVietSticker.zip', zip([{ name: dir + 'LichVietSticker.shortcut', data: enc(xml) }, { name: dir + 'KyTrenMac.command', data: enc(PhimTat.KY), mode: 0o755 }]));
+  }
+  /* "Đặt mặc định": gửi mọi tuỳ chọn hiện tại lên máy chủ ảnh, lưu theo khoá của máy này.
+     Phím tắt tải với khoá đó luôn nhận ảnh vẽ theo mặc định mới nhất, không phải cài lại. */
+  const khoaKey = KEY + ':khoa', okKhoa = k => /^[0-9a-f]{32}$/.test(k) ? k : '';
+  let khoa = ''; try { khoa = okKhoa(localStorage.getItem(khoaKey) || ''); } catch (e) { /* chưa có */ }
+  if (!khoa) { khoa = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(khoaKey, khoa); } catch (e) { /* chỉ dùng trong lần mở này */ } }
+  const daCai = () => { try { return localStorage.getItem(khoaKey + ':pt') === khoa; } catch (e) { return false; } };
+  async function datMacDinh(note = say) {
+    if (!srv) { openAuto(); aNote('Nhập địa chỉ máy chủ ảnh để đặt mặc định.'); return false; }
+    try {
+      const r = await fetch(`${srv}/api/macdinh?k=${khoa}`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pack1('Mặc định')) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.loi || `Máy chủ ảnh báo lỗi ${r.status}.`), { srv: 1 });
+    } catch (e) {
+      note(e.srv ? e.message : hosted ? 'Artifact không gửi được tới máy chủ ảnh. Mở trang ngay trên máy chủ ảnh (link Vercel) rồi bấm Đặt mặc định.' : 'Không kết nối được máy chủ ảnh.'); return false;
+    }
+    note(daCai() ? 'Đã đặt mặc định. Từ lần chạy tới, phím tắt tải ảnh theo đúng các tuỳ chọn này.' : 'Đã đặt mặc định. Tải phím tắt một lần (menu, Tải phím tắt tự đổi mỗi ngày) để phím tắt dùng mặc định này.'); return true;
+  }
+  $('setDef').onclick = async () => { const b = $('setDef'); if (b.disabled) return; b.disabled = true; say('Đang đặt mặc định…'); await datMacDinh(); b.disabled = false; };
   const read = async id => { const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('404'); return r.json(); };
   async function useItem(l) {
     try { applyCfg(l.data || await read(l.cfg)); $('cName').value = l.name; $('cfg').close(); if ($('auto').open) $('auto').close(); say(`Đang dùng mẫu “${l.name}”. Bấm Hoàn tác để quay lại.`); $('stage').scrollIntoView({ block: 'center' }); }
@@ -486,14 +506,20 @@
   };
   $('cfgOpen').onclick = openCfg; $('cClose').onclick = () => $('cfg').close(); $('cfg').onclick = e => { if (e.target === $('cfg')) $('cfg').close(); };
   // Nút "Tải phím tắt": lưu cấu hình hiện tại làm mặc định rồi tải phím tắt kèm tệp ký trên Mac
-  function openAuto() { $('aSrv').value = srv; aNote(''); $('aGo').disabled = false; $('auto').showModal(); }
+  function openAuto() { $('aSrv').value = srv; $('aKey').value = khoa; aNote(''); $('aGo').disabled = false; $('auto').showModal(); }
   $('autoOpen').onclick = openAuto;
   $('aSrv').onchange = () => { const v = $('aSrv').value.trim().replace(/\/+$/, ''); srv = okSrv(v); try { localStorage.setItem(srvKey, srv); } catch (e) { /* bỏ qua */ } aNote(v && !srv ? 'Địa chỉ cần dạng https://ten-may-chu, không có đường dẫn phía sau.' : ''); drawCfg(); };
   $('aGo').onclick = async () => {
     $('aSrv').onchange(); if (!srv) return aNote('Nhập địa chỉ máy chủ ảnh, ví dụ https://lich-viet.vercel.app');     $('aGo').disabled = true; aNote('Đang lưu cấu hình…'); const d = new Date();
+    $('aKey').onchange();
+    if (await datMacDinh(aNote)) { // máy chủ có kho mặc định: phím tắt dùng khoá, sau này chỉ cần bấm Đặt mặc định
+      if (await zipShortcut({ server: srv, khoa })) { try { localStorage.setItem(khoaKey + ':pt', khoa); } catch (e) { /* bỏ qua */ } aNote('Đã đặt mặc định và tải phím tắt. Sau này đổi sticker, nền… chỉ cần bấm Đặt mặc định, không phải cài lại phím tắt.'); }
+      return void ($('aGo').disabled = false);
+    }
     const l = await saveCfg(`Mẫu của tôi ${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`, true, aNote);
     if (l) await getShortcut(l, aNote); $('aGo').disabled = false;
   };
+  $('aKey').onchange = () => { const v = okKhoa($('aKey').value.trim().toLowerCase()); if (!v) { $('aKey').value = khoa; return; } if (v !== khoa) { khoa = v; try { localStorage.setItem(khoaKey, khoa); } catch (e) { /* bỏ qua */ } aNote('Đã đổi mã mặc định. Bấm Đặt mặc định để lưu tuỳ chọn hiện tại vào mã này.'); } };
   $('aClose').onclick = () => $('auto').close();
   $('auto').onclick = e => { if (e.target === $('auto')) $('auto').close(); };
   $('cfgOut').onclick = () => saveFile('lich-viet-cau-hinh.json', new Blob([JSON.stringify({ v: 1, ...S })], { type: 'application/json' }));

@@ -254,7 +254,7 @@
     const l = i.lunar;
     if ((l.m === 12 && l.d >= 15) || (l.m === 1 && l.d <= 15)) return 'tet';
     if (l.m === 8 && l.d <= 20) return 'trungthu';
-    return ['dongson', 'xuan', 'xuan', 'xuan', 'he', 'sen', 'he', 'he', 'thu', 'thu', 'dongson', 'noel'][i.m - 1];
+    return ['dongson', 'xuan', 'xuan', 'xuan', 'he', 'sen', 'he', 'he', 'thu', 'thu', 'dongson', 'noeldo'][i.m - 1];
   }
 
   function text(c, s, x, y, font, col, o = {}) {
