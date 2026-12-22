@@ -62,7 +62,7 @@ function artifactShortcut(id = '', cfg = {}) {
   const named = n => ({ Value: { Type: 'Variable', VariableName: n }, WFSerializationType: 'WFTextTokenAttachment' });
   const keepImg = id => add('setvariable', { WFVariableName: 'AnhLich', WFInput: attach(id) });
   // Chỉ nhận khi máy chủ trả về tệp JPEG: trang báo lỗi dạng chữ mà đưa qua "Lấy ảnh" sẽ bị biến thành ảnh chụp chữ
-  const isJpg = f => add('properties.files', { WFInput: attach(f), WFContentItemPropertyName: 'File Extension' });
+  const isJpg = f => copy(add('properties.files', { WFInput: attach(f), WFContentItemPropertyName: 'File Extension' })); // đổi sang Văn bản rồi mới so
   when(isJpg(file), 99, 'jp', () => keepImg(picture(file)), () => {
     // Máy chủ ảnh lỗi: lấy ảnh làm sẵn trên artifact (danh mục {"yyyy-mm-dd": link ảnh}), nếu có ảnh cho hôm nay
     if (!fallbackId) return;
@@ -77,7 +77,8 @@ function artifactShortcut(id = '', cfg = {}) {
       // Chỉ so sánh với kết quả của hành động Văn bản hay Chi tiết thiết bị; so với "Nếu kết quả" thì iOS báo thiếu giá trị
       const nen = { [bg.light]: text(bg.light), [bg.dark]: text(bg.dark) }; // mỗi ảnh nền chỉ chứa một lần trong phím tắt
       const keep = v => add('setvariable', { WFVariableName: 'NenChinh', WFInput: attach(nen[v]) });
-      const auto = () => { const dev = add('getdevicedetails', { WFDeviceDetail: 'Current Appearance' }); when(dev, 99, 'Dark', () => keep(bg.dark), () => when(dev, 99, 'Tối', () => keep(bg.dark), () => keep(bg.light))); };
+      // "Giao diện hiện tại" phải đổi sang Văn bản rồi mới so, so thẳng thì iOS báo thiếu giá trị
+      const auto = () => { const dev = copy(add('getdevicedetails', { WFDeviceDetail: 'Current Appearance' })); when(dev, 99, 'Dark', () => keep(bg.dark), () => when(dev, 99, 'Tối', () => keep(bg.dark), () => keep(bg.light))); };
       when(mode, 4, '1', () => keep(bg.light), () => when(mode, 4, '2', () => keep(bg.dark),
         () => when(mode, 4, '3', () => menu('Nền màn hình chính lần này', [['Sáng', () => keep(bg.light)], ['Tối', () => keep(bg.dark)], ['Theo hệ thống', auto]]), auto)));
       const code = { Value: { Type: 'Variable', VariableName: 'NenChinh' }, WFSerializationType: 'WFTextTokenAttachment' };
