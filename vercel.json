@@ -1,0 +1,3 @@
+{
+  "functions": { "api/anh.js": { "includeFiles": "{js,render}/**", "maxDuration": 20 } }
+}

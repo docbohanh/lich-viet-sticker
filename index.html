@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lịch Việt sticker</title>
+<meta name="claude:search" content="Lịch vạn niên Việt Nam xem theo từng ngày dưới dạng tờ lịch minh hoạ: âm lịch, can chi, giờ hoàng đạo, ngày tốt. Người xem chọn trong nhiều kiểu lịch và nền, dán sticker, chữ và ảnh riêng lên tờ lịch rồi tải ảnh PNG hoặc hình nền điện thoại. Có lịch tháng, công cụ đổi ngày âm dương và lập lá số tử vi 12 cung.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="hero">
+  <p class="kicker">Lịch vạn niên, giờ Việt Nam</p>
+  <h1 id="title">Lịch Việt</h1>
+  <div class="orn" aria-hidden="true"><i></i></div>
+  <p class="lead">Âm lịch, can chi, giờ hoàng đạo và tờ lịch bạn tự trang trí.</p>
+  <nav class="days" aria-label="Chuyển ngày">
+    <button id="prev" class="btn">‹ Hôm trước</button>
+    <button id="today" class="btn main">Hôm nay</button>
+    <button id="next" class="btn">Hôm sau ›</button>
+    <label class="go">Đến ngày <input type="date" id="goto" min="1900-01-31" max="2199-12-31"></label>
+  </nav>
+</header>
+
+<main>
+  <div class="top">
+    <section class="col-img" aria-label="Tờ lịch">
+      <div class="seg" role="group" aria-label="Khổ ảnh">
+        <button id="fCard" aria-pressed="true">Tờ lịch</button><button id="fWall" aria-pressed="false">Hình nền điện thoại</button>
+      </div>
+      <div id="wallOpt" hidden>
+        <label class="field">Máy của bạn <select id="dev"></select></label>
+        <label class="field">Khoảng trống phía trên <select id="gap"><option value="clock">Đủ cho đồng hồ</option><option value="widget">Đồng hồ và hàng widget</option></select></label>
+        <label class="ck"><input type="checkbox" id="lockOn"> Xem thử trên màn hình khoá</label>
+      </div>
+      <div id="stage"><canvas id="cv" aria-hidden="true" width="1080" height="1556"></canvas><img id="shot" alt="Tờ lịch" hidden><div id="lock" hidden aria-hidden="true"><p id="lkD"></p><p id="lkT"></p><div id="lkW"><i></i><i></i><i class="w"></i></div><div id="lkBtn"><i><svg viewBox="0 0 24 24"><path d="M8 3h8v3l-2 4v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 6z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.500a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></svg></i></div></div><div id="hits"></div></div>
+      <p id="tip" class="note"></p>
+      <button id="setWall" class="btn main full" hidden>Đặt làm hình nền</button>
+      <button id="myCfg" class="btn full">Lưu mẫu cấu hình của tôi</button>
+      <button id="autoOpen" class="btn full" hidden>Tải phím tắt tự đổi mỗi ngày</button>
+      <div class="row under">
+        <button id="undo" class="btn sm" disabled>Hoàn tác</button><button id="redo" class="btn sm" disabled>Làm lại</button>
+        <button id="save" class="btn main sm grow">Tải ảnh PNG</button>
+      </div>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="col-st panel" aria-labelledby="hSt">
+      <h2 id="hSt">Sticker</h2>
+      <div id="edit" hidden>
+        <div class="row"><b id="eName"></b><button id="eDone" class="link">Xong</button></div>
+        <div id="eText" class="field" hidden><label for="eVal">Nội dung</label><input id="eVal" maxlength="40">
+          <div class="row"><label class="ck">Màu <input type="color" id="eCol"></label>
+            <select id="eFont" aria-label="Kiểu chữ"><option value="sans">Google Sans</option><option value="serif">Chữ có chân</option></select></div></div>
+        <label class="sl">Cỡ <input type="range" id="eSize" min="60" max="1000"></label>
+        <label class="sl">Xoay <input type="range" id="eRot" min="-180" max="180"></label>
+        <label class="sl">Độ rõ <input type="range" id="eOp" min="15" max="100"></label>
+        <div class="row"><label class="ck"><input type="checkbox" id="eOl"> Viền trắng</label><label class="ck"><input type="checkbox" id="eFlip"> Lật ngang</label></div>
+        <label class="field">Hiện sticker này
+          <select id="eScope"><option value="d">Chỉ ngày này</option><option value="y">Ngày này hằng năm</option><option value="m">Cả tháng này, hằng năm</option><option value="all">Mọi ngày</option></select></label>
+        <div class="row"><button id="eUp" class="btn sm">Lên trên</button><button id="eDown" class="btn sm">Xuống dưới</button><button id="eDup" class="btn sm">Nhân đôi</button><button id="eDel" class="btn sm bad">Xoá</button></div>
+      </div>
+      <div id="add">
+        <p class="note" id="hint">Chạm một mẫu để dán lên tờ lịch, rồi kéo để di chuyển.</p>
+        <div class="tabs" id="tabs" role="group" aria-label="Nhóm sticker"></div>
+        <div id="grid"></div>
+        <div id="packTools"></div>
+        <form id="fText" class="row"><input id="newText" maxlength="40" placeholder="Ví dụ: Sinh nhật mẹ" aria-label="Chữ muốn dán"><button class="btn main sm">Dán chữ</button></form>
+        <label class="field" id="fScope">Khi dán, áp dụng cho
+          <select id="scope"><option value="d">Chỉ ngày này</option><option value="y">Ngày này hằng năm</option><option value="m">Cả tháng này, hằng năm</option><option value="all">Mọi ngày</option></select></label>
+      </div>
+    </section>
+
+    <div class="col-bg">
+      <button id="lsOpen" class="lsCard"><span><b>Lập lá số tử vi</b><small>Miễn phí, xem theo giờ sinh</small></span><i aria-hidden="true">›</i></button>
+      <section class="panel weather" id="weather" hidden>
+        <div><b id="wT"></b> <span id="wS"></span><br><small id="wR"></small></div>
+        <select id="city" aria-label="Xem thời tiết ở"></select>
+      </section>
+      <section class="panel" aria-labelledby="hBg">
+        <h2 id="hBg">Mẫu tờ lịch</h2>
+        <button id="galOpen" class="btn main full">Xem bộ sưu tập mẫu</button>
+        <button id="cfgOpen" class="btn full">Mẫu cấu hình của tôi</button>
+        <label class="ck"><input type="checkbox" id="bgAll" checked> Áp dụng mẫu cho mọi ngày</label>
+        <h3>Kiểu lịch</h3>
+        <div id="kieus" class="picks"></div>
+        <h3>Nền</h3>
+        <div id="bgs" class="picks"></div>
+        <label class="btn sm file">Dùng ảnh của bạn làm nền<input type="file" id="bgFile" accept="image/*"></label>
+      </section>
+      <section class="panel" aria-labelledby="hMk">
+        <h2 id="hMk">Ngày đặc biệt của tôi</h2>
+        <p class="note">Giỗ, sinh nhật, kỷ niệm theo âm hoặc dương lịch, lặp lại hằng năm.</p>
+        <ul id="marks"></ul>
+        <form id="fMark">
+          <input id="mkName" maxlength="40" placeholder="Tên ngày" aria-label="Tên ngày" required>
+          <div class="row"><input id="mkD" type="number" min="1" max="31" placeholder="Ngày" aria-label="Ngày" required><input id="mkM" type="number" min="1" max="12" placeholder="Tháng" aria-label="Tháng" required>
+            <select id="mkL" aria-label="Loại lịch"><option value="1">Âm lịch</option><option value="0">Dương lịch</option></select><button class="btn main sm">Lưu</button></div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <section class="panel" aria-labelledby="mTitle">
+      <div class="row head"><h2 id="mTitle"></h2><span><button id="mPrev" class="round" aria-label="Tháng trước">‹</button> <button id="mNext" class="round" aria-label="Tháng sau">›</button></span></div>
+      <div id="months" role="group" aria-label="Các tháng trong năm"></div>
+      <div id="cal"></div>
+      <p class="legend"><span><i style="background:#f59300"></i>Hoàng đạo</span><span class="red">Chữ đỏ: mùng 1, rằm</span><span><i style="background:#7a16c9"></i>Ngày đặc biệt</span><span><i style="background:#e0346e"></i>Có sticker riêng</span></p>
+    </section>
+    <div>
+      <section class="panel" aria-labelledby="hGood">
+        <h2 id="hGood">Ngày tốt trong tháng</h2>
+        <p class="note">Hoàng đạo, trực tốt, đã bỏ Tam Nương và Nguyệt Kỵ.</p>
+        <ul id="good"></ul>
+      </section>
+      <section class="panel" aria-labelledby="hCv">
+        <h2 id="hCv">Đổi ngày âm dương</h2>
+        <div class="seg"><button id="cA" aria-pressed="true">Âm sang dương</button><button id="cD" aria-pressed="false">Dương sang âm</button></div>
+        <form id="fConv">
+          <div class="row three"><label>Ngày<input type="number" id="cvD" min="1" max="31" value="15" required></label><label>Tháng<input type="number" id="cvM" min="1" max="12" value="1" required></label><label>Năm<input type="number" id="cvY" min="1900" max="2199" required></label></div>
+          <div class="row"><label class="ck" id="leapBox"><input type="checkbox" id="cvLeap"> Tháng nhuận</label><button class="btn main sm">Đổi</button></div>
+        </form>
+        <p id="cvOut" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="hCfg">
+        <h2 id="hCfg">Sao lưu cấu hình</h2>
+        <p class="note">Sticker, nền và ngày đặc biệt chỉ lưu trong trình duyệt này. Xuất tệp để chuyển sang máy khác.</p>
+        <div class="row"><button id="cfgOut" class="btn sm">Xuất tệp JSON</button><label class="btn sm file">Nhập tệp<input type="file" id="cfgIn" accept=".json,application/json"></label></div>
+      </section>
+    </div>
+  </div>
+  <p class="foot">Ngày tốt xấu tính theo cách xem ngày dân gian (12 thần, 12 trực), chỉ để tham khảo.</p>
+</main>
+<dialog id="guide" aria-labelledby="gT">
+  <h2 id="gT">Đặt làm hình nền</h2>
+  <p id="gNote" class="note"></p>
+  <div class="gBody"><img id="gImg" alt="Ảnh hình nền vừa tạo"><ol id="gSteps"></ol></div>
+  <div class="row"><button id="gSave" class="btn sm">Lưu lại ảnh</button><button id="gClose" class="btn main sm grow">Đã hiểu</button></div>
+</dialog>
+<dialog id="gal" aria-labelledby="galT">
+  <div class="row head"><h2 id="galT">Bộ sưu tập mẫu</h2><button id="galClose" class="round" aria-label="Đóng">×</button></div>
+  <label class="ck"><input type="checkbox" id="galAll" checked> Áp dụng cho mọi ngày</label>
+  <div id="galList"></div>
+</dialog>
+<dialog id="laso" aria-labelledby="lsT">
+  <div class="row head"><h2 id="lsT">Lập lá số tử vi</h2><button id="lsClose" class="round" aria-label="Đóng">×</button></div>
+  <div id="lsSaved" hidden></div>
+  <form id="lsForm">
+    <label>Họ tên <input id="lsName" maxlength="40" placeholder="Không bắt buộc" autocomplete="off"></label>
+    <label>Giới tính <select id="lsSex"><option value="1">Nam</option><option value="0">Nữ</option></select></label>
+    <label>Loại lịch <select id="lsCal"><option value="0">Dương lịch</option><option value="1">Âm lịch</option></select></label>
+    <div class="row three"><label>Ngày<input type="number" id="lsD" min="1" max="31" required></label><label>Tháng<input type="number" id="lsM" min="1" max="12" required></label><label>Năm<input type="number" id="lsY" min="1901" max="2199" required></label></div>
+    <label>Giờ sinh <select id="lsH"></select></label>
+    <div class="row end"><label class="ck" id="lsLeapBox" hidden><input type="checkbox" id="lsLeap"> Tháng nhuận</label><button class="btn main grow">Lập lá số</button></div>
+  </form>
+  <p class="note">Sinh từ 23:00 đến 24:00 thì chọn giờ Tý và nhập ngày hôm sau. Thông tin chỉ lưu trong trình duyệt này.</p>
+  <p id="lsMsg" role="status"></p>
+  <section id="lsOut" hidden>
+    <div class="row head"><label class="ck">Xem vận năm <select id="lsYear"></select></label><button id="lsSave" class="btn sm">Tải ảnh lá số</button></div>
+    <div id="lsChart"></div>
+    <p class="note">Chạm một cung để xem chi tiết và tam phương tứ chính. M miếu, V vượng, Đ đắc, B bình, H hãm. Số góc phải là tuổi bắt đầu đại vận, TV là tiểu vận.</p>
+    <div id="lsInfo" aria-live="polite"></div>
+    <p class="note">Tử vi là phép xem dân gian, chỉ để tham khảo.</p>
+  </section>
+</dialog>
+<dialog id="cfg" aria-labelledby="cT">
+  <div class="row head"><h2 id="cT">Mẫu cấu hình của tôi</h2><button id="cClose" class="round" aria-label="Đóng">×</button></div>
+  <form id="cForm">
+    <label class="field">Tên mẫu <input id="cName" maxlength="40" placeholder="Ví dụ: Noel nhà mình" autocomplete="off"></label>
+    <label class="ck" id="cDefBox"><input type="checkbox" id="cDef"> Đặt làm mẫu mặc định cho phím tắt</label>
+    <button id="cSave" class="btn main full">Lưu mẫu</button>
+  </form>
+  <p id="cMsg" class="note" role="status"></p>
+  <p class="note">Lưu mọi tuỳ chọn đang dùng: cỡ máy, khoảng trống, kiểu lịch, nền, sticker và ngày đặc biệt. Trong artifact, mỗi mẫu có một ID; ai có ID đều xem được ảnh và cấu hình của mẫu, kể cả chữ và ảnh riêng bạn đã dán.</p>
+  <h3>Danh sách mẫu</h3>
+  <p id="cNo" class="note">Chưa có mẫu nào. Đặt tên rồi bấm lưu để tạo mẫu đầu tiên.</p>
+  <ul id="cList"></ul>
+  <form id="cOpen" class="row"><input id="cId" placeholder="Dán ID để mở một mẫu" aria-label="ID mẫu" autocomplete="off" spellcheck="false"><button class="btn sm">Mở mẫu</button></form>
+</dialog>
+<dialog id="auto" aria-labelledby="aT">
+  <div class="row head"><h2 id="aT">Tải phím tắt LichVietSticker</h2><button id="aClose" class="round" aria-label="Đóng">×</button></div>
+  <p class="note">Mỗi ngày phím tắt tải ảnh hôm nay từ máy chủ ảnh, vẽ đúng theo mẫu cấu hình bạn đang dùng. Không tải được ảnh (mất mạng, máy chủ lỗi) thì phím tắt dừng và giữ nguyên hình nền cũ.</p>
+  <label class="field">Địa chỉ máy chủ ảnh <input id="aSrv" type="url" inputmode="url" placeholder="https://ten-du-an.vercel.app" autocomplete="off" spellcheck="false"></label>
+  <button id="aGo" class="btn main full">Lưu cấu hình hiện tại và tải phím tắt</button>
+  <p id="aMsg" class="note" role="status"></p>
+  <section>
+    <h3>Cài trên Mac rồi chuyển sang iPhone</h3>
+    <ol><li>Giải nén <b>LichVietSticker.zip</b>, chạy <b>KyTrenMac.command</b> (lần đầu: chuột phải, chọn Mở).</li><li>Mở <b>LichVietSticker.shortcut</b> trong thư mục DaKy vừa hiện ra để thêm vào Phím tắt; phím tắt tự đồng bộ sang iPhone qua iCloud.</li><li>Khi được hỏi ID cấu hình, để nguyên ID có sẵn. Muốn đổi mẫu sau này: tải lại phím tắt, hoặc dán ID mẫu khác vào hành động Văn bản thứ hai.</li><li>Chạy thử một lần trên iPhone, máy hỏi thì chọn <b>Luôn cho phép</b>.</li></ol>
+  </section>
+  <section>
+    <h3>Hẹn giờ chạy lúc sang ngày mới</h3>
+    <ol><li>Trong app Phím tắt, mở <b>Tự động hoá</b>, chạm dấu +, chọn <b>Thời gian trong ngày</b>.</li><li>Đặt <b>00:01</b>, lặp lại <b>Hằng ngày</b>, chọn <b>Chạy ngay lập tức</b>.</li><li>Chọn phím tắt <b>LichVietSticker</b>.</li></ol>
+  </section>
+  <details><summary>Chưa có máy chủ ảnh?</summary>
+    <ol><li>Cách nhanh: đưa thư mục mã nguồn lên GitHub rồi nhập vào <b>Vercel</b> (gói miễn phí). Địa chỉ máy chủ là link Vercel cấp, ví dụ https://lich-viet.vercel.app.</li><li>Hoặc chạy trên một máy luôn bật: <code>npm install</code> rồi <code>npm run lan</code>, dùng địa chỉ máy đó (iPhone phải cùng mạng).</li><li>Thử: mở <code>địa-chỉ/api/anh</code> trong trình duyệt, thấy ảnh lịch hôm nay là được.</li></ol>
+  </details>
+</dialog>
+<script src="js/config.js"></script>
+<script src="js/lunar.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/mau.js"></script>
+<script src="js/stickers.js"></script>
+<script src="js/phimtat.js"></script>
+<script src="js/app.js"></script>
+<script src="js/tuvi.js"></script>
+<script src="js/laso.js"></script>
+</body>
+</html>

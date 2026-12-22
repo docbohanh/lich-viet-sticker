@@ -1,0 +1,3 @@
+// Vercel: https://<tên dự án>.vercel.app/api/anh?id=...&ngay=...
+const { xuLy } = require('../render/may-chu.js');
+module.exports = (req, res) => xuLy(req.url, res);

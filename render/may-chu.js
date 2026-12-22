@@ -1,0 +1,25 @@
+/* Phục vụ /api/anh?id=<ID cấu hình>&ngay=yyyy-mm-dd cho phím tắt. Dùng chung cho server.js và Vercel. */
+const { anh, parse } = require('./anh.js');
+const BASE = process.env.KHO || 'https://fabcd7cf-396c-4b58-811b-922029ca5772.frame.claudeusercontent.com';
+const cache = new Map(), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const THU_MUC = process.env.THU_MUC || path.join(__dirname, '..', 'data', 'cau-hinh'); // mẫu lưu từ trang chạy local
+function luu(text) { // trả về ID 32 ký tự của tệp cấu hình
+  const o = JSON.parse(text); if (!o || typeof o !== 'object' || text.length > 8e6) throw new Error('cấu hình không hợp lệ');
+  const id = crypto.createHash('md5').update(text).digest('hex'); fs.mkdirSync(THU_MUC, { recursive: true }); fs.writeFileSync(path.join(THU_MUC, id + '.json'), text); return id;
+}
+async function layCauHinh(id) { // tệp cấu hình trên artifact; mẫu cũ có dạng danh mục ảnh kèm _cauHinh
+  if (!id) return {}; if (cache.has(id)) return cache.get(id);
+  const get = async k => {
+    const f = path.join(THU_MUC, k + '.json'); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); const r = await fetch(`${BASE}/_blob/${k}`); if (!r.ok) throw new Error('không tìm thấy cấu hình ' + k); return r.json(); };
+  let c = await get(id); if (/^[0-9a-f]{32}$/.test(c._cauHinh || '')) c = await get(c._cauHinh);
+  cache.set(id, c); if (cache.size > 200) cache.delete(cache.keys().next().value); return c;
+}
+const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // giờ Việt Nam
+async function xuLy(url, res) {
+  const q = new URL(url, 'http://x').searchParams, id = (q.get('id') || '').match(/[0-9a-f]{32}/)?.[0] || '', ngay = parse(q.get('ngay') || '') ? q.get('ngay') : homNay();
+  try {
+    const buf = await anh({ cfg: await layCauHinh(id), ngay, w: q.get('w'), h: q.get('h') });
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(buf);
+  } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Lỗi: ' + e.message); }
+}
+module.exports = { xuLy, luu };
