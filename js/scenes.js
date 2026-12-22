@@ -296,6 +296,7 @@
 
   // Kích thước màn hình iPhone, tính bằng pixel
   const DEVICES = [
+    ['Chung cho iPhone tai thỏ, Dynamic Island (19,5:9)', 1200, 2600], // vừa mọi iPhone từ X trở đi, iOS tự co giãn
     ['iPhone 14 Pro, 15, 15 Pro, 16', 1179, 2556], ['iPhone 16 Pro, 17, 17 Pro', 1206, 2622], ['iPhone 16 Pro Max, 17 Pro Max', 1320, 2868],
     ['iPhone 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus', 1290, 2796], ['iPhone Air', 1260, 2736], ['iPhone 12, 13, 14, 16e', 1170, 2532],
     ['iPhone 12, 13 Pro Max, 14 Plus', 1284, 2778], ['iPhone 12, 13 mini', 1080, 2340], ['iPhone X, XS, 11 Pro', 1125, 2436],

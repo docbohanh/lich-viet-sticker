@@ -32,7 +32,7 @@
 <main>
   <div class="top">
     <section class="col-img" aria-label="Tờ lịch">
-      <div id="stage"><canvas id="cv" aria-hidden="true" width="1080" height="1556"></canvas><img id="shot" alt="Tờ lịch" hidden><div id="lock" hidden aria-hidden="true"><p id="lkD"></p><p id="lkT"></p><div id="lkW"><i></i><i></i><i class="w"></i></div><div id="lkBtn"><i><svg viewBox="0 0 24 24"><path d="M8 3h8v3l-2 4v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 6z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.500a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></svg></i></div></div><div id="hits"></div></div>
+      <div id="stage"><canvas id="cv" aria-hidden="true" width="1080" height="1556"></canvas><img id="shot" alt="Tờ lịch" hidden><div id="lock" hidden aria-hidden="true" data-ios="27"><p id="lkL"><svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg></p><p id="lkD"></p><p id="lkT"></p><div id="lkW"><i></i><i></i><i class="w"></i></div><div id="lkBtn"><i><svg viewBox="0 0 24 24"><path d="M8 3h8v3l-2 4v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 6z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 7h4l1.500-2.500h5L16 7h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.500a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></svg></i></div></div><div id="hits"></div></div>
       <p id="tip" class="note"></p>
       <button id="setWall" class="btn main full">Đặt làm hình nền</button>
       <button id="myCfg" class="btn full">Lưu mẫu cấu hình của tôi</button>
@@ -76,6 +76,7 @@
         <label class="field">Máy của bạn <select id="dev"></select></label>
         <label class="field">Khoảng trống phía trên <select id="gap"><option value="clock">Đủ cho đồng hồ</option><option value="widget">Đồng hồ và hàng widget</option></select></label>
         <label class="ck"><input type="checkbox" id="lockOn"> Xem thử trên màn hình khoá</label>
+        <label class="field">Giao diện xem thử <select id="ios"><option value="27">iOS 27 (Liquid Glass)</option><option value="26">iOS 26 (Liquid Glass)</option><option value="16">iOS 16, 17, 18</option><option value="15">iOS 15</option></select></label>
       </div>
       </section>
       <section class="panel" id="pMk" aria-labelledby="hMk">

@@ -46,7 +46,7 @@
     const r = L.jdToDate(L.jdFromDate(+m[3], +m[2], +m[1])); return iso(r) === m[0] && r.y >= 1900 && r.y <= 2199 ? r : null;
   }
   let day, info, view, wall = false, sel = null, geo = { px: 1080, H: 1556, oy: 0, k: 1 };
-  const W0 = { w: 1179, h: 2556, top: 'clock', on: false, lock: true }; // tuỳ chọn hình nền
+  const W0 = { w: 1179, h: 2556, top: 'clock', on: false, lock: true, ios: '27' }; // tuỳ chọn hình nền
   const opt = () => wall ? W0 : null;
   const PHONE = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 500);
   const scopeKey = (k, o = day) => k === 'd' ? 'd:' + iso(o) : k === 'y' ? `y:${two(o.m)}-${two(o.d)}` : k === 'm' ? 'm:' + o.m : 'all';
@@ -569,14 +569,15 @@
   const setDev = v => { const d = Scenes.DEVICES.find(x => x[1] + 'x' + x[2] === v); if (d) { W0.w = d[1]; W0.h = d[2]; $('dev').value = v; } };
   setDev('1179x2556');
   if (PHONE) setDev(Math.round(Math.min(screen.width, screen.height) * devicePixelRatio) + 'x' + Math.round(Math.max(screen.width, screen.height) * devicePixelRatio)); // tự nhận máy đang dùng
-  try { const o = JSON.parse(localStorage.getItem(KEY + ':wall')); if (o) { setDev(o.w + 'x' + o.h); if (Scenes.TOP[o.top]) W0.top = o.top; W0.lock = o.lock !== false; W0.on = !!o.on; } } catch (e) { /* bỏ qua */ }
+  try { const o = JSON.parse(localStorage.getItem(KEY + ':wall')); if (o) { setDev(o.w + 'x' + o.h); if (Scenes.TOP[o.top]) W0.top = o.top; W0.lock = o.lock !== false; W0.on = !!o.on; if (['27', '26', '16', '15'].includes(o.ios)) W0.ios = o.ios; } } catch (e) { /* bỏ qua */ }
   $('gap').value = W0.top; $('lockOn').checked = W0.lock;
   const saveWall = () => { try { localStorage.setItem(KEY + ':wall', JSON.stringify(W0)); } catch (e) { /* bỏ qua */ } };
   $('dev').onchange = e => { setDev(e.target.value); saveWall(); paintAll(); };
+  $('ios').onchange = e => { W0.ios = e.target.value; saveWall(); drawLock(); };
   $('gap').onchange = e => { W0.top = e.target.value; saveWall(); paintAll(); };
   $('lockOn').onchange = e => { W0.lock = e.target.checked; saveWall(); drawLock(); };
   function drawLock() { // lớp xem thử, không nằm trong ảnh tải về
-    const d = new Date(); $('lock').hidden = !(wall && W0.lock); $('lkW').hidden = W0.top !== 'widget'; $('lkBtn').hidden = W0.h / W0.w < 2;
+    const d = new Date(); $('lock').hidden = !(wall && W0.lock); $('lock').dataset.ios = W0.ios; $('ios').value = W0.ios; $('lkW').hidden = W0.top !== 'widget'; $('lkBtn').hidden = W0.h / W0.w < 2;
     $('lkD').textContent = `${info.thu}, ${info.d} tháng ${info.m}`; $('lkT').textContent = `${d.getHours()}:${two(d.getMinutes())}`;
   }
   function format() { wall = true; $('stage').classList.add('phone'); if (day) paintAll(); } // luôn là hình nền điện thoại
