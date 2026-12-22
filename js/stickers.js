@@ -56,10 +56,12 @@
   async function raster(s, images) {
     const key = [s.kind, s.v, s.ol ? 1 : 0, s.color, s.font].join('|');
     if (cache.has(key)) return cache.get(key);
-    const pad = 26, c = document.createElement('canvas'), x = c.getContext('2d');
+    // Sticker ảnh và SVG vẽ ở cạnh dài tới 720 px để nét trên màn hình điện thoại; viền trắng co giãn theo (f)
+    let f = 1, pad = 26; const c = document.createElement('canvas'), x = c.getContext('2d');
     if (s.kind === 'svg' || s.kind === 'img') {
       const src = s.kind === 'svg' ? byId[s.v] && byId[s.v].src : images[s.v]; if (!src) return null;
-      const im = await loadImg(src), k = 440 / Math.max(im.width, im.height);
+      const im = await loadImg(src), dai = Math.max(im.width, im.height), R = s.kind === 'svg' ? 720 : Math.max(440, Math.min(720, dai)), k = R / dai;
+      f = R / 440; pad = Math.round(26 * f);
       c.width = im.width * k + pad * 2; c.height = im.height * k + pad * 2; x.drawImage(im, pad, pad, im.width * k, im.height * k);
     } else {
       const em = s.kind === 'emoji', f = em ? '330px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif' : `800 120px ${FONTS[s.font] || FONTS.sans}`;
@@ -72,7 +74,7 @@
       const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const y = m.getContext('2d');
       y.drawImage(c, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff'; y.fillRect(0, 0, m.width, m.height);
       out = document.createElement('canvas'); out.width = c.width; out.height = c.height; const z = out.getContext('2d');
-      for (let i = 0; i < 28; i++) z.drawImage(m, Math.cos(i * Math.PI / 14) * 15, Math.sin(i * Math.PI / 14) * 15);
+      for (let i = 0; i < 28; i++) z.drawImage(m, Math.cos(i * Math.PI / 14) * 15 * f, Math.sin(i * Math.PI / 14) * 15 * f);
       z.drawImage(c, 0, 0);
     }
     cache.set(key, out); if (cache.size > 150) cache.delete(cache.keys().next().value);

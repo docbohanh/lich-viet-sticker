@@ -187,14 +187,11 @@
   });
 
   /* ---------- Kho sticker và ảnh tải lên ---------- */
-  async function readImage(file, max, type) {
-    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
-    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }), k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
-    c.width = Math.max(1, im.width * k); c.height = Math.max(1, im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL(type, .82);
-  }
-  async function upload(input, max, type, pre, then) {
+  // Ảnh tải lên được thu nhỏ, nén trước khi lưu (js/nen-anh.js): sticker 720 px, ảnh nền 2400 px
+  const readImage = (file, kieu) => NenAnh.nen(file, kieu);
+  async function upload(input, max, pre, then) { // max: kiểu nén 'sticker' | 'nen'
     const f = input.files[0]; input.value = ''; if (!f) return;
-    try { const id = pre + uid(); S.images[id] = await readImage(f, max, type); then(id); } catch (e) { say('Không đọc được ảnh này. Hãy thử tệp PNG, JPG hoặc WebP.'); }
+    try { const id = pre + uid(); S.images[id] = await readImage(f, max); then(id); } catch (e) { say('Không đọc được ảnh này. Hãy thử tệp PNG, JPG hoặc WebP.'); }
   }
   // Thêm nhiều ảnh vào một bộ sticker; dừng khi trình duyệt hết chỗ lưu
   async function uploadMany(input, pack) {
@@ -202,7 +199,7 @@
     let ok = 0, bad = 0, full = false;
     for (const [n, f] of fs.entries()) {
       say(`Đang thêm ảnh ${n + 1}/${fs.length}…`);
-      let id; try { id = 's' + uid(); S.images[id] = await readImage(f, 400, 'image/png'); } catch (e) { bad++; continue; }
+      let id; try { id = 's' + uid(); S.images[id] = await readImage(f, 'sticker'); } catch (e) { bad++; continue; }
       pack.imgs.push(id); if (!store()) { delete S.images[id]; pack.imgs.pop(); store(); full = true; break; } ok++;
     }
     drawGrid(); say(`Đã thêm ${ok} ảnh vào “${pack.name}”.` + (bad ? ` ${bad} tệp không đọc được.` : '') + (full ? ' Trình duyệt hết chỗ lưu, hãy xoá bớt ảnh cũ.' : '') + (skip > 0 ? ` Mỗi lần thêm tối đa 40 ảnh.` : ''));
@@ -269,7 +266,7 @@
   }
   $('galOpen').onclick = openGallery; $('galClose').onclick = () => $('gal').close(); $('gal').onclose = () => galRun++;
   $('galAll').onchange = e => { $('bgAll').checked = e.target.checked; }; $('bgAll').onchange = e => { $('galAll').checked = e.target.checked; };
-  $('bgFile').onchange = e => upload(e.target, 1600, 'image/jpeg', 'b', id => { for (const k in S.images) if (k[0] === 'b' && k !== id && !Object.values(S.bg).includes('img:' + k) && !undo.some(u => u.includes(k))) delete S.images[k]; setBg('img:' + id); });
+  $('bgFile').onchange = e => upload(e.target, 'nen', 'b', id => { for (const k in S.images) if (k[0] === 'b' && k !== id && !Object.values(S.bg).includes('img:' + k) && !undo.some(u => u.includes(k))) delete S.images[k]; setBg('img:' + id); });
 
   /* ---------- Lịch tháng, ngày tốt, ngày đặc biệt ---------- */
   const isMark = (i, m) => m.lunar ? m.d === i.lunar.d && m.m === i.lunar.m && !i.lunar.leap : m.d === i.d && m.m === i.m;
@@ -591,6 +588,15 @@
     format(); const first = parse(d.day) || parse(location.hash) || now(); tab = first.m === 12 ? 'Giáng sinh' : first.m < 3 ? 'Tết' : 'Dễ thương';
     drawGrid(); drawMarks(); refreshUndo(); go(first);
   }
+  // Ảnh đã lưu từ trước mà quá nặng thì nén lại một lần, lúc trang rảnh
+  setTimeout(async () => {
+    let doi = 0;
+    for (const [id, src] of Object.entries(S.images)) {
+      const kieu = id[0] === 'b' ? 'nen' : 'sticker'; if (NenAnh.byte(src) <= NenAnh.KIEU[kieu].nguong * 1.4) continue;
+      try { const v = await NenAnh.nen(src, kieu); if (NenAnh.byte(v) < NenAnh.byte(src) * .8) { S.images[id] = v; doi++; } } catch (e) { /* giữ ảnh cũ */ }
+    }
+    if (doi) { Stickers.clearCache && Stickers.clearCache(); store(); paintAll(); drawGrid(); }
+  }, 2500);
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ day: iso(day), wall, f: FIELDS.map(k => [k, $(k).value]) }));
   hot && hot.ready ? hot.ready(start) : start(hot && hot.data);

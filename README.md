@@ -94,6 +94,7 @@ Sửa các bước trong `js/phimtat.js`, địa chỉ mặc định trong `shor
 | `js/mau.js` | 12 kiểu lịch, 16 nền và bộ sưu tập mẫu |
 | `js/stickers.js` | 30 sticker SVG, emoji, viền trắng |
 | `js/app.js` | Giao diện, kéo thả, lưu, xuất ảnh |
+| `js/nen-anh.js` | Thu nhỏ, nén ảnh tải lên: sticker 720 px (cắt viền trong suốt, WebP giữ nền trong, dưới ~180 KB), ảnh nền 2400 px (dưới ~520 KB) |
 | `js/mobile.js` | Thanh trên, menu và hộp thoại trên điện thoại |
 | `js/config.js` | Link iCloud của phím tắt |
 | `js/phimtat.js`, `shortcut/build.js` | Dựng phím tắt iOS, ký trên Mac |
