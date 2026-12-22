@@ -99,7 +99,7 @@ Sửa các bước trong `js/phimtat.js`, địa chỉ mặc định trong `shor
 | `js/config.js` | Link iCloud của phím tắt |
 | `js/phimtat.js`, `shortcut/build.js` | Dựng phím tắt iOS, ký trên Mac |
 | `render/anh.js`, `render/may-chu.js`, `api/anh.js` | Vẽ ảnh trên máy chủ cho phím tắt |
-| `render/kho.js`, `api/macdinh.js`, `api/cauhinh.js` | Lưu mặc định theo mã, ảnh riêng, và mẫu cấu hình có tên (ID = md5 nội dung) |
+| `render/kho.js`, `api/macdinh.js`, `api/cauhinh.js`, `api/mau.js` | Lưu mặc định theo mã, ảnh riêng, mẫu cấu hình có tên (ID = md5 nội dung) và danh sách mẫu đồng bộ giữa các trình duyệt |
 | `js/tuvi.js`, `js/laso.js` | An lá số tử vi 12 cung và giao diện lá số |
 | `server.js` | Máy chủ tĩnh, có đường dẫn `/lich-am/YYYY-MM-DD` |
 

@@ -89,10 +89,37 @@ async function docMau(id) {
 async function xuLyMau(req, res) {
   const gui = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   try {
-    if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận POST' });
+    if (req.method === 'GET') { // GET ?id=<ID>: mẫu với ảnh riêng đã ghép lại, để trang mở lại được mẫu
+      const c = await docMau(new URL(req.url, 'http://x').searchParams.get('id') || ''); return c ? gui(200, await moAnh(c)) : gui(404, { loi: 'Không có mẫu này' });
+    }
+    if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận GET, POST' });
     let t = ''; for await (const d of req) { t += d; if (t.length > TOI_DA * 1.2) break; }
     if (!t && req.body) t = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
     gui(200, { id: await ghiMau(t.trim()) });
   } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
 }
-module.exports = { doc, docChung, ghi, ghiAnh, moAnh, ghiMau, docMau, xuLyMau, xuLyMacDinh };
+/* Danh sách "Mẫu cấu hình của tôi" (chỉ tên, ID, ghi chú; không có ảnh), để mọi trình duyệt cùng thấy.
+   GET /api/mau: mảng mẫu. PUT /api/mau?id=<ID>: lưu một mẫu. DELETE /api/mau?id=<ID>: xoá. */
+const DS = 'lv:ds', fDs = () => path.join(THU_MUC, 'ds.json');
+const docDsTep = () => { try { return JSON.parse(fs.readFileSync(fDs(), 'utf8')); } catch (e) { return {}; } };
+async function xuLyDs(req, res) {
+  const q = new URL(req.url, 'http://x').searchParams, id = q.get('id') || '', gui = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  try {
+    if (req.method === 'GET') {
+      let o = {};
+      if (coKho()) { const a = await redis(['HGETALL', DS]) || []; for (let i = 0; i < a.length; i += 2) o[a[i]] = a[i + 1]; } else o = docDsTep();
+      return gui(200, Object.entries(o).map(([k, v]) => { try { return { ...(typeof v === 'string' ? JSON.parse(v) : v), id: k }; } catch (e) { return null; } }).filter(Boolean));
+    }
+    if (!KHOA.test(id)) return gui(400, { loi: 'ID không hợp lệ' });
+    if (req.method === 'DELETE') { if (coKho()) await redis(['HDEL', DS, id]); else { const o = docDsTep(); delete o[id]; fs.mkdirSync(THU_MUC, { recursive: true }); fs.writeFileSync(fDs(), JSON.stringify(o)); } return gui(200, { ok: true }); }
+    if (req.method !== 'PUT' && req.method !== 'POST') return gui(405, { loi: 'Không hỗ trợ' });
+    let t = ''; for await (const d of req) { t += d; if (t.length > 20e3) throw loi(413, 'Mục quá lớn'); }
+    if (!t && req.body) t = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    const v = JSON.parse(t); if (!v || typeof v !== 'object') throw loi(400, 'Mục không hợp lệ');
+    const gon = JSON.stringify({ name: String(v.name || '').slice(0, 40), cfg: KHOA.test(v.cfg) ? v.cfg : '', ids: [], t: String(v.t || '').slice(0, 120), md: v.md ? 1 : 0, den: String(v.den || '').slice(0, 10), at: +v.at || Date.now() });
+    if (coKho()) await redis(['HSET', DS, id, gon]);
+    else { const o = docDsTep(); o[id] = gon; try { fs.mkdirSync(THU_MUC, { recursive: true }); fs.writeFileSync(fDs(), JSON.stringify(o)); } catch (e) { throw loi(501, 'Máy chủ chưa có kho lưu.'); } }
+    gui(200, { ok: true });
+  } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
+}
+module.exports = { doc, docChung, ghi, ghiAnh, moAnh, ghiMau, docMau, xuLyMau, xuLyDs, xuLyMacDinh };

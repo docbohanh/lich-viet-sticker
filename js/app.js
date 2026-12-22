@@ -398,6 +398,17 @@
       }, () => { cloud = null; });
     }).catch(() => {});
   }
+  else if (/^https?:/.test(location.protocol)) {
+    // Trang chạy trên máy chủ ảnh (Vercel, server.js): danh sách mẫu lưu trên máy chủ, mọi trình duyệt đã nhập mã cùng thấy
+    const api = (m, id, body) => fetch('/api/mau' + (id ? '?id=' + id : ''), { method: m, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    api('GET').then(arr => {
+      if (!Array.isArray(arr)) return;
+      const got = arr.map(d => okItem({ ...d, s: 1 })).filter(Boolean), has = new Set(got.map(l => l.id));
+      const mine = list.filter(l => !has.has(l.id) && !l.s); // mẫu chưa từng đồng bộ thì giữ và gửi lên; đã đồng bộ mà không còn thì nơi khác đã xoá
+      list = [...got, ...mine]; keepList(); drawCfg();
+      cloud = { doc: id => ({ set: d => api('PUT', id, JSON.stringify(d)), delete: () => api('DELETE', id) }) }; mine.forEach(push);
+    }).catch(() => { /* máy chủ cũ hoặc chưa có kho: chỉ lưu trong trình duyệt */ });
+  }
   async function push(l) { // chép một mẫu lên danh sách của tài khoản
     if (!cloud || !HEX.test(l.id)) return; const { id, s, data, ...d } = l;
     try { await cloud.doc(id).set(d); const x = list.find(q => q.id === id); if (x) { x.s = 1; keepList(); } } catch (e) { /* vẫn còn trong trình duyệt này */ }
@@ -447,7 +458,7 @@
       try {
         if (store2 || !canSave()) throw new Error('khong');
         say('Đang lưu mẫu lên máy chủ ảnh…'); const k = await put(json(await tachAnh(l.data, say)));
-        Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` }); delete l.data; keepList(); drawCfg();
+        Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` }); delete l.data; keepList(); drawCfg(); push(l);
       } catch (e) { // không lưu được: gửi cấu hình kèm phím tắt (khi đã đặt mặc định chung thì ảnh sẽ theo mặc định)
         try { data = JSON.stringify(l.data || await read(l.cfg)); } catch (x) { return say('Không đọc được cấu hình của mẫu này.'); }
       }
@@ -500,7 +511,11 @@
     note(daCai() ? 'Đã đặt mặc định. Từ lần chạy tới, phím tắt tải ảnh theo đúng các tuỳ chọn này.' : 'Đã đặt mặc định. Tải phím tắt một lần (menu, Tải phím tắt tự đổi mỗi ngày) để phím tắt dùng mặc định này.'); return true;
   }
   $('setDef').onclick = async () => { const b = $('setDef'); if (b.disabled) return; b.disabled = true; say('Đang đặt mặc định…'); await datMacDinh(); b.disabled = false; };
-  const read = async id => { const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('404'); return r.json(); };
+  // Đọc mẫu theo ID: trong artifact là tệp trong kho của artifact; trên máy chủ ảnh là mẫu lưu trên máy chủ (ảnh riêng đã ghép lại)
+  const read = async id => {
+    if (!hosted) { const r = await fetch('/api/cauhinh?id=' + id).catch(() => null); if (r && r.ok) return r.json(); }
+    const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('404'); return r.json();
+  };
   async function useItem(l) {
     try { applyCfg(l.data || await read(l.cfg)); $('cName').value = l.name; $('cfg').close(); if ($('auto').open) $('auto').close(); say(`Đang dùng mẫu “${l.name}”. Bấm Hoàn tác để quay lại.`); $('stage').scrollIntoView({ block: 'center' }); }
     catch (e) { cNote('Không mở được mẫu này. Có thể mẫu đã bị xoá.'); }
