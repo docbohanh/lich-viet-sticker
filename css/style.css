@@ -89,7 +89,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .galG{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.galG button{border:2px solid transparent;border-radius:16px;background:#fff;padding:6px 6px 10px;text-align:left;display:grid;gap:2px;align-content:start}.galG button:hover{border-color:#e0b04a}.galG [aria-pressed=true]{border-color:var(--red)}.galG canvas,.hold{display:block;width:100%;height:auto;aspect-ratio:1080/1556;border-radius:12px;background:#ecd9b6;margin-bottom:6px}.galG b{font-size:15px;line-height:1.25}
 #lock.den{color:#1c1a18}#lock.den p{text-shadow:none}#lock.den #lkW i{background:#0000001f}
 @media(max-width:480px){.galG{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#cfg{width:min(560px,calc(100vw - 24px))}#cfg .head{flex-wrap:nowrap}#cfg h3{margin:18px 0 0;font-size:17px;color:var(--red)}#cForm{display:grid;gap:12px}#cMsg:empty{display:none}#cMsg{color:var(--red);font-weight:600}#cBar{width:100%;height:12px;accent-color:var(--red)}
+#cfg{width:min(760px,calc(100vw - 24px))}#cfg .head{flex-wrap:nowrap}#cfg h3{margin:18px 0 0;font-size:17px;color:var(--red)}#cForm{display:grid;gap:12px}#cMsg:empty{display:none}#cMsg{color:var(--red);font-weight:600}#cBar{width:100%;height:12px;accent-color:var(--red)}
 #cList{display:grid;gap:12px}#cList li{display:grid;gap:7px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px}#cList b{font-size:17px;overflow-wrap:anywhere}#cList .red{color:#a61a1e;font-weight:600}input.idbox{font:14px/1.3 ui-monospace,Menlo,monospace!important;background:var(--card)!important}#cOpen{flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:14px}
 #cList figure{margin:0;display:flex;gap:12px;align-items:center;font-size:14px;color:var(--sub)}#cList figure img{width:84px;border-radius:10px;display:block;flex:none}
 
@@ -168,3 +168,10 @@ html.khoa,html.khoa body{overflow:hidden;overscroll-behavior:none}
 #lock[data-ios="26"] #lkW i,#lock[data-ios="27"] #lkW i{background:#ffffff2a;border:.25cqw solid #ffffff59;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #lock.den[data-ios="26"] #lkT,#lock.den[data-ios="27"] #lkT{background:linear-gradient(170deg,#1c1a18cc,#1c1a1866 45%,#1c1a18a6);-webkit-background-clip:text;background-clip:text;-webkit-text-stroke:.22cqw #ffffffa6}
 #cList .sua{display:grid;gap:10px;border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}#cList .sua .ck{font-size:14px;line-height:1.4}
+
+/* Hàng Lưu mẫu / Cập nhật mẫu dưới ảnh, dòng "Đang sửa mẫu", hộp đặt tên mẫu */
+.row.luu{display:grid;grid-template-columns:1fr;gap:8px}.row.luu:has(#updCfg:not([hidden])){grid-template-columns:1fr 1fr}.row.luu .btn{width:100%}
+#dangSua{margin:0;text-align:center}.lk{border:0;background:none;padding:0;font:inherit;color:var(--red);text-decoration:underline;cursor:pointer}
+#tenDlg{width:min(420px,calc(100vw - 24px));border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:20px}#tenDlg form{display:grid;gap:12px}#tenDlg::backdrop{background:#2b0a0a99}
+#cList .row{flex-wrap:nowrap}#cList .row .btn{white-space:nowrap}
+@media(max-width:700px){#cList .row{flex-wrap:wrap}main .row.luu:has(#updCfg:not([hidden])){display:grid!important}main .row.luu:has(#updCfg:not([hidden])) #myCfg{display:block!important}#dangSua{color:#fff4dc}#dangSua .lk{color:#f3cf86}}

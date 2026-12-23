@@ -16,6 +16,7 @@ http.createServer((req, res) => {
     if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/json' }); return fs.createReadStream(f).pipe(res); }
   }
   if (p === '/api/macdinh') return require('./render/kho.js').xuLyMacDinh(req, res); // cấu hình mặc định cho phím tắt
+  if (p === '/api/bo') return require('./render/kho.js').xuLyBo(req, res); // bộ sticker riêng, đồng bộ giữa trình duyệt
   if (p === '/api/mau') return require('./render/kho.js').xuLyDs(req, res); // danh sách mẫu, đồng bộ giữa trình duyệt
   if (p === '/api/cauhinh') return require('./render/kho.js').xuLyMau(req, res); // mẫu cấu hình có tên
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }

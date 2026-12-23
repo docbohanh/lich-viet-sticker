@@ -28,6 +28,7 @@
   try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* chưa có dữ liệu hoặc bị chặn */ }
   let warned = false;
   function store() {
+    if (typeof boDoi === 'function') boDoi(); // bộ sticker đổi thì hẹn đồng bộ lên máy chủ ảnh
     try { localStorage.setItem(KEY, JSON.stringify(S)); warned = false; return true; }
     catch (e) { if (!warned) say('Trình duyệt không lưu được thêm. Xoá bớt ảnh đã tải lên hoặc xuất tệp JSON.'); warned = true; return false; }
   }
@@ -167,6 +168,10 @@
   $('eCol').oninput = e => change(s => s.color = e.target.value, false); $('eCol').onchange = commit;
   $('eFont').onchange = e => change(s => s.font = e.target.value);
   $('eOl').onchange = e => change(s => s.ol = e.target.checked); $('eFlip').onchange = e => change(s => s.flip = e.target.checked);
+  $('allDays').onclick = () => { // hình nền đổi hằng ngày: sticker chỉ ở ngày đang xem sẽ không có ở ngày khác
+    const k = scopeKey('d'), n = S.stickers.filter(s => s.scope === k); if (!n.length) return say('Ngày đang xem không có sticker nào chỉ riêng ngày này.');
+    n.forEach(s => s.scope = 'all'); commit(); paintAll(); drawCal(); if (cur()) drawEdit(); say(`Đã chuyển ${n.length} sticker sang Mọi ngày.`);
+  };
   $('eScope').onchange = e => { change(s => s.scope = scopeKey(e.target.value)); drawCal(); };
   const order = up => change(s => { const v = shown(), j = v.indexOf(s) + (up ? 1 : -1); if (!v[j]) return; const a = S.stickers.indexOf(s), b = S.stickers.indexOf(v[j]); S.stickers.splice(a, 1); S.stickers.splice(b, 0, s); });
   $('eUp').onclick = () => order(true); $('eDown').onclick = () => order(false); $('eDel').onclick = remove; $('eDone').onclick = () => select(null);
@@ -507,6 +512,52 @@
     }
     return out;
   }
+  /* Đồng bộ bộ sticker riêng (các bộ tự tạo, "Ảnh của bạn") qua máy chủ ảnh: ai đổi sau cùng thì thắng.
+     Ảnh gửi tách theo mã băm, chỉ gửi ảnh chưa có trên máy chủ. Lần đầu ở một trình duyệt thì gộp hai bên. */
+  let boSan = false, boSig = '', boHen = 0;
+  const boMay = !hosted && /^https?:/.test(location.protocol);
+  const boGet = k => { try { return JSON.parse(localStorage.getItem(KEY + ':' + k)); } catch (e) { return null; } }, boSet = (k, v) => { try { localStorage.setItem(KEY + ':' + k, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } };
+  let boAt = +boGet('boAt') || 0, boHash = boGet('boHash') || {};
+  const sIds = () => Object.keys(S.images).filter(k => k[0] === 's');
+  const boKy = () => JSON.stringify([S.packs.map(p => [p.id, p.name, p.imgs]), sIds().sort()]);
+  function boDoi() {
+    if (!boSan || !boMay) return; const k = boKy(); if (k === boSig) return;
+    boSig = k; boAt = Date.now(); boSet('boAt', boAt); clearTimeout(boHen); boHen = setTimeout(boLen, 1500);
+  }
+  async function boLen() {
+    try {
+      const images = {};
+      for (const id of sIds()) {
+        if (!boHash[id]) { const v = await nhoAnh(S.images[id]), h = await bam(v); await guiMayChu('', `anh=${h}`, v); boHash[id] = h; boSet('boHash', boHash); }
+        images[id] = 'kv:' + boHash[id];
+      }
+      const r = await fetch('/api/bo', { method: 'PUT', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ at: boAt, packs: S.packs, mine: mine().imgs, images }) });
+      if (!r.ok) throw new Error(r.status);
+    } catch (e) { /* lần đổi sau sẽ thử lại */ }
+  }
+  async function boXuong() {
+    if (!boMay) return; let sv = null;
+    try { const r = await fetch('/api/bo'); if (r.status === 404) sv = {}; else if (r.ok) sv = await r.json(); } catch (e) { /* máy chủ cũ */ }
+    if (!sv) { boSan = true; return; }
+    const gop = !boAt; // trình duyệt chưa từng đồng bộ: gộp, không xoá gì
+    if (sv.at && (gop || sv.at > boAt)) {
+      const can = Object.entries(sv.images || {}), dung = new Set(S.stickers.filter(s => s.kind === 'img').map(s => s.v));
+      for (const [id, v] of can) {
+        const h = String(v).slice(3); if (S.images[id] && boHash[id] === h) continue;
+        try { const r = await fetch('/api/macdinh?anh=' + h); if (r.ok) { S.images[id] = await r.text(); boHash[id] = h; } } catch (e) { /* bỏ qua ảnh này */ }
+      }
+      if (gop) {
+        for (const p of sv.packs || []) { const q = S.packs.find(x => x.id === p.id); if (q) q.imgs = [...new Set([...q.imgs, ...p.imgs])].filter(i => S.images[i]); else S.packs.push({ ...p, imgs: p.imgs.filter(i => S.images[i]) }); }
+      } else {
+        const giu = new Set(can.map(([id]) => id)); for (const id of sIds()) if (!giu.has(id) && !dung.has(id)) delete S.images[id];
+        S.packs = (sv.packs || []).map(p => ({ ...p, imgs: p.imgs.filter(i => S.images[i]) }));
+      }
+      boSet('boHash', boHash); boAt = gop ? Date.now() : sv.at; boSet('boAt', boAt);
+      boSig = boKy(); store(); drawGrid(); if (gop) boLen();
+    } else if (boAt > (sv.at || 0) && sIds().length) boLen();
+    boSig = boKy(); boSan = true;
+  }
+  setTimeout(boXuong, 400);
   async function datMacDinh(note = say) {
     if (!srv) { openAuto(); aNote('Nhập địa chỉ máy chủ ảnh để đặt mặc định.'); return false; }
     try {
@@ -538,6 +589,7 @@
     } catch (x) { cNote('Không tìm thấy mẫu có ID này.'); }
   };
   function drawCfg() {
+    if (typeof veSua === 'function') try { veSua(); } catch (e) { /* chưa sẵn sàng */ }
     const box = $('cList'); box.textContent = ''; if (!$('cSave').disabled) stopCfg(); $('cDefBox').hidden = !canSave(); $('cNo').hidden = list.length > 0;
     list.forEach(l => {
       const li = el('li'), row = el('div', 'row'), hex = HEX.test(l.id), btn = (c, x, f) => { const b = el('button', 'btn sm ' + c, x); b.onclick = f; row.append(b); return b; };
@@ -546,43 +598,58 @@
       if (hex) { const i = el('input', 'idbox'); i.readOnly = true; i.value = l.id; i.setAttribute('aria-label', 'ID của mẫu ' + l.name); i.onfocus = () => i.select(); li.append(i); btn('main', 'Sao chép ID', async () => { try { await navigator.clipboard.writeText(l.id); cNote(`Đã sao chép ID của “${l.name}”.`); } catch (e) { i.focus(); i.select(); cNote('Chạm giữ ô ID để sao chép.'); } }); }
       btn(l.md ? 'main' : '', 'Tải phím tắt', () => getShortcut(l));
       if (l.cfg || l.data) btn('', 'Dùng mẫu này', () => useItem(l));
-      btn('', 'Sửa', () => suaMau(l, li));
+      btn('', 'Sửa', () => batDauSua(l));
       let sure = false; const x = btn('bad', 'Xoá', async () => { if (!sure) { sure = true; x.textContent = 'Xoá thật?'; return cNote(hex ? 'Phím tắt đang dùng ID này sẽ không lấy được ảnh nữa.' : 'Bấm lần nữa để xoá mẫu.'); } x.disabled = true; if (store2 && hex) await drop([l.id, l.cfg, ...l.ids]); if (cloud && hex) await cloud.doc(l.id).delete().catch(() => {}); list = list.filter(q => q.id !== l.id); keepList(); drawCfg(); cNote(`Đã xoá “${l.name}”.`); });
       li.append(row); box.append(li);
     });
   }
-  /* Sửa mẫu: đổi tên, và/hoặc thay nội dung bằng tuỳ chọn đang dùng.
-     Trên máy chủ ảnh, mẫu giữ nguyên ID nên phím tắt đang gán ID này tự nhận ảnh mới.
-     Trong artifact, tệp đã tải lên không sửa được nên mẫu nhận ID mới. */
-  function suaMau(l, li) {
-    if (li.querySelector('.sua')) return;
-    const f = el('form', 'sua'), lb = el('label', 'field', 'Tên mẫu'), i = el('input'), ck = el('label', 'ck'), c = el('input'), ok = el('button', 'btn sm main', 'Lưu thay đổi'), huy = el('button', 'btn sm', 'Huỷ');
-    i.value = l.name; i.maxLength = 40; i.required = true; lb.append(i); c.type = 'checkbox'; ck.append(c, ' Thay nội dung bằng tuỳ chọn đang dùng (cỡ máy, kiểu lịch, nền, sticker, ngày đặc biệt)');
-    huy.type = 'button'; huy.onclick = () => f.remove(); const r = el('div', 'row'); r.append(ok, huy); f.append(lb, ck, r); li.append(f); i.focus();
-    f.onsubmit = async e => {
-      e.preventDefault(); const n = i.value.trim(); if (!n) return i.focus(); ok.disabled = true; ok.textContent = 'Đang lưu…';
-      try {
-        if (c.checked) {
-          const conf = pack1(n);
-          if (store2) { // artifact: tải lên tệp mới, mẫu nhận ID mới
-            const k = await put(json(conf)), cu = l.id; Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` });
-            if (cloud && HEX.test(cu)) await cloud.doc(cu).delete().catch(() => {}); cNote(`Đã cập nhật “${n}”. Mẫu có ID mới, phím tắt dùng ID cũ cần dán ID mới.`);
-          } else if (HEX.test(l.id) && canSave()) { // máy chủ ảnh: ghi đè đúng ID cũ
-            const r2 = await fetch('/api/cauhinh?id=' + l.id, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(await tachAnh(conf, cNote)) });
-            if (!r2.ok) throw new Error((await r2.json().catch(() => ({}))).loi || r2.status); l.t = `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`;
-            cNote(`Đã cập nhật “${n}”. Phím tắt đang dùng ID này sẽ tải ảnh mới từ lần chạy tới.`);
-          } else { l.data = conf; cNote(`Đã cập nhật “${n}” trong trình duyệt này.`); }
-        } else cNote(`Đã đổi tên thành “${n}”.`);
-        l.name = n; l.at = Date.now(); keepList(); push(l); drawCfg();
-      } catch (x) { ok.disabled = false; ok.textContent = 'Lưu thay đổi'; cNote('Không lưu được thay đổi: ' + x.message); }
-    };
+  /* Sửa mẫu: nút Sửa mở mẫu lên màn hình chính (đủ mọi chức năng), "Cập nhật mẫu" ghi lại vào đúng mẫu đó.
+     Trên máy chủ ảnh mẫu giữ nguyên ID nên phím tắt đang gán ID này tự nhận ảnh mới; trong artifact mẫu nhận ID mới. */
+  const suaKey = KEY + ':sua'; let dangSua = ''; try { dangSua = localStorage.getItem(suaKey) || ''; } catch (e) { /* bỏ qua */ }
+  function veSua() {
+    const l = list.find(x => x.id === dangSua); if (dangSua && !l && list.length) dangSua = '';
+    $('updCfg').hidden = $('mnUpd').hidden = $('dangSua').hidden = !l; if (l) { $('dsTen').textContent = l.name; $('updCfg').textContent = 'Cập nhật mẫu'; $('updCfg').title = `Ghi các tuỳ chọn đang dùng vào mẫu “${l.name}”`; }
+    try { dangSua ? localStorage.setItem(suaKey, dangSua) : localStorage.removeItem(suaKey); } catch (e) { /* bỏ qua */ }
   }
-  const openCfg = () => { cNote(''); drawCfg(); $('cfg').showModal(); };
-  // Nút "Lưu mẫu cấu hình của tôi": lưu ngay mọi tuỳ chọn hiện tại và đặt làm mặc định cho phím tắt
-  $('myCfg').onclick = () => {
-    openCfg(); if ($('cSave').disabled) return; const d = new Date(); $('cName').value = `Mẫu của tôi ${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
-    $('cDef').checked = true; $('cForm').requestSubmit();
+  async function batDauSua(l) { await useItem(l); dangSua = l.id; veSua(); say(`Đang sửa mẫu “${l.name}”. Chỉnh xong bấm Cập nhật mẫu.`); }
+  async function capNhatMau(l, n = l.name, note = say) {
+    const conf = pack1(n);
+    if (store2) { // artifact: tải lên tệp mới, mẫu nhận ID mới
+      const k = await put(json(conf)), cu = l.id; Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` });
+      if (cloud && HEX.test(cu)) await cloud.doc(cu).delete().catch(() => {}); if (dangSua === cu) dangSua = k; note(`Đã cập nhật “${n}”. Mẫu có ID mới, phím tắt dùng ID cũ cần dán ID mới.`);
+    } else if (HEX.test(l.id) && canSave()) { // máy chủ ảnh: ghi đè đúng ID cũ
+      const r = await fetch('/api/cauhinh?id=' + l.id, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(await tachAnh(conf, note)) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).loi || r.status); l.t = `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`;
+      note(`Đã cập nhật “${n}”. Phím tắt đang dùng ID này sẽ tải ảnh mới từ lần chạy tới.`);
+    } else { l.data = conf; note(`Đã cập nhật “${n}” trong trình duyệt này.`); }
+    l.name = n; l.at = Date.now(); keepList(); push(l); drawCfg(); veSua();
+  }
+  $('updCfg').onclick = async () => {
+    const l = list.find(x => x.id === dangSua), b = $('updCfg'); if (!l || b.disabled) return veSua();
+    b.disabled = true; b.textContent = 'Đang cập nhật…';
+    try { await capNhatMau(l); } catch (e) { say('Không cập nhật được mẫu: ' + e.message); } finally { b.disabled = false; veSua(); }
   };
+  $('thoiSua').onclick = () => { dangSua = ''; veSua(); say('Đã thôi sửa mẫu. Các thay đổi vẫn còn trên màn hình.'); };
+  // Hộp đặt tên: "Lưu mẫu" (mẫu mới) và "Đổi tên" (mẫu đang sửa)
+  let tenCheDo = 'luu';
+  function moTen(cheDo) {
+    tenCheDo = cheDo; const d = new Date(), l = list.find(x => x.id === dangSua);
+    $('tenT').textContent = cheDo === 'doi' ? 'Đổi tên mẫu' : 'Lưu mẫu mới'; $('tenOk').textContent = cheDo === 'doi' ? 'Đổi tên' : 'Lưu mẫu';
+    $('tenMau').value = cheDo === 'doi' && l ? l.name : `Mẫu của tôi ${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+    $('tenMdBox').hidden = cheDo === 'doi' || !canSave(); $('tenMd').checked = false; $('tenMsg').textContent = ''; $('tenOk').disabled = false;
+    $('tenDlg').showModal(); $('tenMau').select();
+  }
+  $('myCfg').onclick = () => moTen('luu');
+  $('doiTen').onclick = () => moTen('doi');
+  $('tenClose').onclick = $('tenHuy').onclick = () => $('tenDlg').close();
+  $('tenForm').onsubmit = async e => {
+    e.preventDefault(); const n = $('tenMau').value.trim(), note = t => $('tenMsg').textContent = t; if (!n) return $('tenMau').focus();
+    $('tenOk').disabled = true;
+    if (tenCheDo === 'doi') { const l = list.find(x => x.id === dangSua); if (l) { l.name = n; l.at = Date.now(); keepList(); push(l); drawCfg(); veSua(); say(`Đã đổi tên thành “${n}”.`); } return $('tenDlg').close(); }
+    note('Đang lưu…'); const l = await saveCfg(n, $('tenMd').checked, note);
+    if (l) { dangSua = l.id; veSua(); $('tenDlg').close(); say(`Đã lưu mẫu “${n}”${HEX.test(l.id) ? '' : ' trong trình duyệt này'}. Chỉnh tiếp rồi bấm Cập nhật mẫu để ghi vào mẫu này.`); } else $('tenOk').disabled = false;
+  };
+  const openCfg = () => { cNote(''); drawCfg(); $('cfg').showModal(); };
   $('cfgOpen').onclick = openCfg; $('cClose').onclick = () => $('cfg').close(); $('cfg').onclick = e => { if (e.target === $('cfg')) $('cfg').close(); };
   // Nút "Tải phím tắt": lưu cấu hình hiện tại làm mặc định rồi tải phím tắt kèm tệp ký trên Mac
   function openAuto() { $('aSrv').value = srv; $('aKey').value = khoa; aNote(''); $('aGo').disabled = false; $('auto').showModal(); }

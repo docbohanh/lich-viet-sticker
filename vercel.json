@@ -17,6 +17,9 @@
     },
     "api/mau.js": {
       "maxDuration": 10
+    },
+    "api/bo.js": {
+      "maxDuration": 10
     }
   }
 }

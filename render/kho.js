@@ -38,6 +38,7 @@ async function xuLyMacDinh(req, res) {
   const q = new URL(req.url, 'http://x').searchParams, k = q.get('k') || '', h = q.get('anh') || '', gui = (code, o) => { res.writeHead(code, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   try {
+    if (req.method === 'GET' && h) { const v = await docAnh(h); res.writeHead(v ? 200 : 404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, max-age=31536000, immutable' }); return res.end(v || ''); } // một ảnh riêng theo mã băm
     if (req.method === 'GET' && q.get('chung')) { const c = await docChung(); return c ? gui(200, await moAnh(c)) : gui(404, { loi: 'Chưa đặt mặc định' }); } // trang mở ở trình duyệt khác lấy mặc định chung
     if (req.method === 'GET' && !k) return gui(200, tinhTrang()); // mở /api/macdinh để xem kho đã nhận chưa
     if (req.method === 'GET') { const c = await doc(k); return c ? gui(200, c) : gui(404, { loi: 'Chưa đặt mặc định' }); }
@@ -123,4 +124,24 @@ async function xuLyDs(req, res) {
     gui(200, { ok: true });
   } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
 }
-module.exports = { doc, docChung, ghi, ghiAnh, moAnh, ghiMau, docMau, xuLyMau, xuLyDs, xuLyMacDinh };
+/* Bộ sticker riêng (các bộ tự tạo và "Ảnh của bạn"), đồng bộ giữa các trình duyệt.
+   GET /api/bo: { at, packs: [{id, name, imgs}], mine: [id], images: {id: "kv:<mã băm>"} }. PUT /api/bo: ghi đè. */
+const BO = 'lv:bo', fBo = () => path.join(THU_MUC, 'bo.json');
+async function xuLyBo(req, res) {
+  const gui = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  try {
+    if (req.method === 'GET') {
+      const v = coKho() ? await redis(['GET', BO]) : (fs.existsSync(fBo()) ? fs.readFileSync(fBo(), 'utf8') : null);
+      return v ? gui(200, JSON.parse(v)) : gui(404, { loi: 'Chưa có bộ sticker' });
+    }
+    if (req.method !== 'PUT' && req.method !== 'POST') return gui(405, { loi: 'Không hỗ trợ' });
+    let t = ''; for await (const d of req) { t += d; if (t.length > TOI_DA) throw loi(413, 'Danh sách bộ sticker quá lớn'); }
+    if (!t && req.body) t = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    const o = JSON.parse(t); if (!o || !Array.isArray(o.packs) || !o.images || typeof o.images !== 'object') throw loi(400, 'Dữ liệu không hợp lệ');
+    for (const v of Object.values(o.images)) if (!/^kv:[0-9a-f]{32}$/.test(v)) throw loi(400, 'Ảnh phải gửi tách trước');
+    const text = JSON.stringify({ at: +o.at || Date.now(), packs: o.packs.slice(0, 50), mine: Array.isArray(o.mine) ? o.mine : [], images: o.images });
+    if (coKho()) await redis(['SET', BO, text]); else { try { fs.mkdirSync(THU_MUC, { recursive: true }); fs.writeFileSync(fBo(), text); } catch (e) { throw loi(501, 'Máy chủ chưa có kho lưu.'); } }
+    gui(200, { ok: true });
+  } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
+}
+module.exports = { doc, docChung, ghi, ghiAnh, moAnh, ghiMau, docMau, xuLyMau, xuLyDs, xuLyBo, xuLyMacDinh };
