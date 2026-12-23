@@ -61,7 +61,8 @@ Nút **Đặt mặc định** gửi mọi tuỳ chọn hiện tại (cỡ máy, 
 - Chạy `server.js` thì lưu vào `data/mac-dinh/`.
 - Artifact thường không gửi được tới máy chủ khác, nên hãy bấm Đặt mặc định trên trang mở ngay từ máy chủ ảnh.
 - Ảnh riêng (ảnh tải lên, ảnh nền riêng) được gửi tách từng ảnh, lưu theo mã băm nội dung (`lv:anh:<mã>`). Ảnh lớn hơn 600 KB được thu nhỏ (WebP, giữ nền trong suốt) trước khi gửi. Cấu hình chỉ giữ `kv:<mã>` nên luôn nhỏ.
-- Mỗi lần Đặt mặc định cũng ghi thành **mặc định chung** của máy chủ.
+- Mỗi lần Đặt mặc định cũng ghi thành **mặc định chung** của máy chủ. Mở trang ở trình duyệt khác thì trang tự dùng mặc định chung nếu nó mới hơn lần đồng bộ trước của trình duyệt đó.
+- Sửa mẫu (nút Sửa trong Mẫu cấu hình của tôi): đổi tên, hoặc thay nội dung bằng tuỳ chọn đang dùng. Trên máy chủ ảnh mẫu giữ nguyên ID nên phím tắt gán ID đó tự đổi theo; trong artifact mẫu nhận ID mới.
 - Thứ tự ưu tiên khi vẽ: **ID mẫu** gán trong phím tắt, rồi **mặc định chung**, rồi cấu hình gửi kèm, rồi mặc định theo mã. Nhờ vậy phím tắt cũ không gán ID cũng nhận ảnh theo mặc định mới mà không phải cài lại. Thêm `&rieng=1` vào địa chỉ để bỏ qua mặc định chung.
 
 ### Tải phím tắt

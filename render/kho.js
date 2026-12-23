@@ -38,6 +38,7 @@ async function xuLyMacDinh(req, res) {
   const q = new URL(req.url, 'http://x').searchParams, k = q.get('k') || '', h = q.get('anh') || '', gui = (code, o) => { res.writeHead(code, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   try {
+    if (req.method === 'GET' && q.get('chung')) { const c = await docChung(); return c ? gui(200, await moAnh(c)) : gui(404, { loi: 'Chưa đặt mặc định' }); } // trang mở ở trình duyệt khác lấy mặc định chung
     if (req.method === 'GET' && !k) return gui(200, tinhTrang()); // mở /api/macdinh để xem kho đã nhận chưa
     if (req.method === 'GET') { const c = await doc(k); return c ? gui(200, c) : gui(404, { loi: 'Chưa đặt mặc định' }); }
     if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận GET, POST' });
@@ -72,10 +73,10 @@ async function moAnh(cfg) {
 }
 /* Mẫu cấu hình có tên ("Mẫu cấu hình của tôi") khi trang chạy trên máy chủ ảnh: lưu theo ID = md5 nội dung,
    để phím tắt gán ID mẫu tải đúng ảnh của mẫu (ID mẫu được ưu tiên hơn mặc định chung). */
-async function ghiMau(text) {
+async function ghiMau(text, giuId = '') { // giuId: sửa mẫu, ghi đè đúng ID cũ để phím tắt đang dùng ID tự đổi theo
   if (text.length > TOI_DA) throw loi(413, 'Mẫu quá lớn. Ảnh riêng phải gửi tách trước.');
   const o = JSON.parse(text); if (!o || typeof o !== 'object' || Array.isArray(o)) throw loi(400, 'Cấu hình không hợp lệ');
-  const id = require('crypto').createHash('md5').update(text).digest('hex');
+  const id = KHOA.test(giuId) ? giuId : require('crypto').createHash('md5').update(text).digest('hex');
   if (coKho()) { await redis(['SET', 'lv:mau:' + id, text]); return id; }
   try { fs.mkdirSync(path.join(THU_MUC, 'mau'), { recursive: true }); fs.writeFileSync(path.join(THU_MUC, 'mau', id + '.json'), text); return id; }
   catch (e) { throw loi(501, 'Máy chủ chưa có kho lưu mẫu.'); }
@@ -95,7 +96,7 @@ async function xuLyMau(req, res) {
     if (req.method !== 'POST') return gui(405, { loi: 'Chỉ nhận GET, POST' });
     let t = ''; for await (const d of req) { t += d; if (t.length > TOI_DA * 1.2) break; }
     if (!t && req.body) t = typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString() : JSON.stringify(req.body);
-    gui(200, { id: await ghiMau(t.trim()) });
+    gui(200, { id: await ghiMau(t.trim(), new URL(req.url, 'http://x').searchParams.get('id') || '') });
   } catch (e) { gui(e.code >= 400 && e.code < 600 ? e.code : 400, { loi: e.message }); }
 }
 /* Danh sách "Mẫu cấu hình của tôi" (chỉ tên, ID, ghi chú; không có ảnh), để mọi trình duyệt cùng thấy.

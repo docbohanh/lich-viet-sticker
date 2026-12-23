@@ -409,6 +409,13 @@
       cloud = { doc: id => ({ set: d => api('PUT', id, JSON.stringify(d)), delete: () => api('DELETE', id) }) }; mine.forEach(push);
     }).catch(() => { /* máy chủ cũ hoặc chưa có kho: chỉ lưu trong trình duyệt */ });
   }
+  // Mở trang trên máy chủ ảnh: nếu ở trình duyệt khác vừa "Đặt mặc định" (mới hơn lần đồng bộ trước) thì dùng đúng cấu hình đó
+  if (!hosted && /^https?:/.test(location.protocol)) fetch('/api/macdinh?chung=1').then(r => r.ok ? r.json() : null).then(c => {
+    if (!c || !Array.isArray(c.stickers)) return; let da = 0; try { da = +localStorage.getItem(KEY + ':mdAt') || 0; } catch (e) { /* bỏ qua */ }
+    const at = +c.at || 1; if (at <= da) return;
+    applyCfg(c, true); try { localStorage.setItem(KEY + ':mdAt', at); } catch (e) { /* bỏ qua */ }
+    say('Đã mở cấu hình mặc định mới nhất. Bấm Hoàn tác để quay lại.');
+  }).catch(() => {});
   async function push(l) { // chép một mẫu lên danh sách của tài khoản
     if (!cloud || !HEX.test(l.id)) return; const { id, s, data, ...d } = l;
     try { await cloud.doc(id).set(d); const x = list.find(q => q.id === id); if (x) { x.s = 1; keepList(); } } catch (e) { /* vẫn còn trong trình duyệt này */ }
@@ -423,9 +430,9 @@
     const used = new Set([...S.stickers.filter(s => s.kind === 'img').map(s => s.v), ...Object.values(S.bg).filter(v => v.startsWith('img:')).map(v => v.slice(4))]);
     return { v: 1, name, stickers: S.stickers, bg: S.bg, kieu: S.kieu, marks: S.marks.map(({ id, ...m }) => m), images: Object.fromEntries(Object.entries(S.images).filter(([k]) => used.has(k))), wall: { w: W0.w, h: W0.h, top: W0.top } };
   }
-  function applyCfg(o) {
+  function applyCfg(o, thay = false) { // thay: dùng đúng ngày đặc biệt của cấu hình (đồng bộ mặc định), không gộp
     const r = clean(o); S.images = { ...S.images, ...r.images }; S.stickers = r.stickers; S.bg = r.bg; S.kieu = r.kieu; sel = null;
-    const k = m => [m.name, m.d, m.m, m.lunar].join('|'), have = new Set(S.marks.map(k)); r.marks.forEach(m => { if (!have.has(k(m))) S.marks.push(m); }); drawMarks();
+    if (thay) S.marks = r.marks; else { const k = m => [m.name, m.d, m.m, m.lunar].join('|'), have = new Set(S.marks.map(k)); r.marks.forEach(m => { if (!have.has(k(m))) S.marks.push(m); }); } drawMarks();
     if (o.wall) { setDev(o.wall.w + 'x' + o.wall.h); if (Object.hasOwn(Scenes.TOP, o.wall.top)) $('gap').value = W0.top = o.wall.top; }
     commit(); drawGrid(); drawCal(); format(true, true);
   }
@@ -503,12 +510,12 @@
   async function datMacDinh(note = say) {
     if (!srv) { openAuto(); aNote('Nhập địa chỉ máy chủ ảnh để đặt mặc định.'); return false; }
     try {
-      const conf = await tachAnh(pack1('Mặc định'), note, srv);
-      await guiMayChu(srv, `k=${khoa}`, JSON.stringify(conf));
+      const conf = await tachAnh({ ...pack1('Mặc định'), at: Date.now() }, note, srv);
+      await guiMayChu(srv, `k=${khoa}`, JSON.stringify(conf)); try { localStorage.setItem(KEY + ':mdAt', conf.at); } catch (e) { /* bỏ qua */ }
     } catch (e) {
       note(e.srv ? e.message : hosted ? 'Artifact không gửi được tới máy chủ ảnh. Mở trang ngay trên máy chủ ảnh (link Vercel) rồi bấm Đặt mặc định.' : 'Không kết nối được máy chủ ảnh.'); return false;
     }
-    note(daCai() ? 'Đã đặt mặc định. Từ lần chạy tới, phím tắt tải ảnh theo đúng các tuỳ chọn này.' : 'Đã đặt mặc định. Tải phím tắt một lần (menu, Tải phím tắt tự đổi mỗi ngày) để phím tắt dùng mặc định này.'); return true;
+    note('Đã đặt mặc định và đồng bộ. Từ lần chạy tới, phím tắt không gán ID mẫu tải ảnh theo các tuỳ chọn này; trình duyệt khác mở trang cũng dùng các tuỳ chọn này.'); return true;
   }
   $('setDef').onclick = async () => { const b = $('setDef'); if (b.disabled) return; b.disabled = true; say('Đang đặt mặc định…'); await datMacDinh(); b.disabled = false; };
   // Đọc mẫu theo ID: trong artifact là tệp trong kho của artifact; trên máy chủ ảnh là mẫu lưu trên máy chủ (ảnh riêng đã ghép lại)
@@ -539,9 +546,36 @@
       if (hex) { const i = el('input', 'idbox'); i.readOnly = true; i.value = l.id; i.setAttribute('aria-label', 'ID của mẫu ' + l.name); i.onfocus = () => i.select(); li.append(i); btn('main', 'Sao chép ID', async () => { try { await navigator.clipboard.writeText(l.id); cNote(`Đã sao chép ID của “${l.name}”.`); } catch (e) { i.focus(); i.select(); cNote('Chạm giữ ô ID để sao chép.'); } }); }
       btn(l.md ? 'main' : '', 'Tải phím tắt', () => getShortcut(l));
       if (l.cfg || l.data) btn('', 'Dùng mẫu này', () => useItem(l));
+      btn('', 'Sửa', () => suaMau(l, li));
       let sure = false; const x = btn('bad', 'Xoá', async () => { if (!sure) { sure = true; x.textContent = 'Xoá thật?'; return cNote(hex ? 'Phím tắt đang dùng ID này sẽ không lấy được ảnh nữa.' : 'Bấm lần nữa để xoá mẫu.'); } x.disabled = true; if (store2 && hex) await drop([l.id, l.cfg, ...l.ids]); if (cloud && hex) await cloud.doc(l.id).delete().catch(() => {}); list = list.filter(q => q.id !== l.id); keepList(); drawCfg(); cNote(`Đã xoá “${l.name}”.`); });
       li.append(row); box.append(li);
     });
+  }
+  /* Sửa mẫu: đổi tên, và/hoặc thay nội dung bằng tuỳ chọn đang dùng.
+     Trên máy chủ ảnh, mẫu giữ nguyên ID nên phím tắt đang gán ID này tự nhận ảnh mới.
+     Trong artifact, tệp đã tải lên không sửa được nên mẫu nhận ID mới. */
+  function suaMau(l, li) {
+    if (li.querySelector('.sua')) return;
+    const f = el('form', 'sua'), lb = el('label', 'field', 'Tên mẫu'), i = el('input'), ck = el('label', 'ck'), c = el('input'), ok = el('button', 'btn sm main', 'Lưu thay đổi'), huy = el('button', 'btn sm', 'Huỷ');
+    i.value = l.name; i.maxLength = 40; i.required = true; lb.append(i); c.type = 'checkbox'; ck.append(c, ' Thay nội dung bằng tuỳ chọn đang dùng (cỡ máy, kiểu lịch, nền, sticker, ngày đặc biệt)');
+    huy.type = 'button'; huy.onclick = () => f.remove(); const r = el('div', 'row'); r.append(ok, huy); f.append(lb, ck, r); li.append(f); i.focus();
+    f.onsubmit = async e => {
+      e.preventDefault(); const n = i.value.trim(); if (!n) return i.focus(); ok.disabled = true; ok.textContent = 'Đang lưu…';
+      try {
+        if (c.checked) {
+          const conf = pack1(n);
+          if (store2) { // artifact: tải lên tệp mới, mẫu nhận ID mới
+            const k = await put(json(conf)), cu = l.id; Object.assign(l, { id: k, cfg: k, t: `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh` });
+            if (cloud && HEX.test(cu)) await cloud.doc(cu).delete().catch(() => {}); cNote(`Đã cập nhật “${n}”. Mẫu có ID mới, phím tắt dùng ID cũ cần dán ID mới.`);
+          } else if (HEX.test(l.id) && canSave()) { // máy chủ ảnh: ghi đè đúng ID cũ
+            const r2 = await fetch('/api/cauhinh?id=' + l.id, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(await tachAnh(conf, cNote)) });
+            if (!r2.ok) throw new Error((await r2.json().catch(() => ({}))).loi || r2.status); l.t = `${W0.w}×${W0.h}, ảnh vẽ theo ngày trên máy chủ ảnh`;
+            cNote(`Đã cập nhật “${n}”. Phím tắt đang dùng ID này sẽ tải ảnh mới từ lần chạy tới.`);
+          } else { l.data = conf; cNote(`Đã cập nhật “${n}” trong trình duyệt này.`); }
+        } else cNote(`Đã đổi tên thành “${n}”.`);
+        l.name = n; l.at = Date.now(); keepList(); push(l); drawCfg();
+      } catch (x) { ok.disabled = false; ok.textContent = 'Lưu thay đổi'; cNote('Không lưu được thay đổi: ' + x.message); }
+    };
   }
   const openCfg = () => { cNote(''); drawCfg(); $('cfg').showModal(); };
   // Nút "Lưu mẫu cấu hình của tôi": lưu ngay mọi tuỳ chọn hiện tại và đặt làm mặc định cho phím tắt

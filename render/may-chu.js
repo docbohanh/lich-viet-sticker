@@ -8,10 +8,12 @@ function luu(text) { // trả về ID 32 ký tự của tệp cấu hình
   const id = crypto.createHash('md5').update(text).digest('hex'); fs.mkdirSync(THU_MUC, { recursive: true }); fs.writeFileSync(path.join(THU_MUC, id + '.json'), text); return id;
 }
 async function layCauHinh(id) { // tệp cấu hình trên artifact; mẫu cũ có dạng danh mục ảnh kèm _cauHinh
-  if (!id) return {}; if (cache.has(id)) return cache.get(id);
+  if (!id) return {};
+  const mau = await kho.docMau(id).catch(() => null); if (mau) return mau; // mẫu trên máy chủ có thể được sửa: không giữ trong bộ nhớ đệm
+  if (cache.has(id)) return cache.get(id);
   const get = async k => {
     const f = path.join(THU_MUC, k + '.json'); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); const r = await fetch(`${BASE}/_blob/${k}`); if (!r.ok) throw new Error('không tìm thấy cấu hình ' + k); return r.json(); };
-  let c = await kho.docMau(id).catch(() => null) || await get(id); if (/^[0-9a-f]{32}$/.test(c._cauHinh || '')) c = await get(c._cauHinh);
+  let c = await get(id); if (/^[0-9a-f]{32}$/.test(c._cauHinh || '')) c = await get(c._cauHinh);
   cache.set(id, c); if (cache.size > 200) cache.delete(cache.keys().next().value); return c;
 }
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // giờ Việt Nam

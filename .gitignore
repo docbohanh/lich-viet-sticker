@@ -1,3 +1,5 @@
 node_modules/
 data/
 shortcut/*.unsigned.shortcut
+.vercel
+.env*
